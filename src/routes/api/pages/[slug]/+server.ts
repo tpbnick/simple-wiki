@@ -21,7 +21,11 @@ export const GET: RequestHandler = ({ params, locals, getClientAddress }) => {
 export const PUT: RequestHandler = async ({ params, request, locals, getClientAddress }) => {
   enforceAuthenticatedWriteRateLimit(locals, getClientAddress, 'pages-save')
 
-  const body = (await readJsonBody(request, MAX_PAGE_BODY_BYTES)) as Record<string, unknown>
+  const rawBody = await readJsonBody(request, MAX_PAGE_BODY_BYTES)
+  if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+    error(400, 'Request body must be a JSON object')
+  }
+  const body = rawBody as Record<string, unknown>
   const fields = {
     title: typeof body.title === 'string' ? body.title : '',
     content: typeof body.content === 'string' ? body.content : '',

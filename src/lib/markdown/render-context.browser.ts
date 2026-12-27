@@ -13,19 +13,22 @@ export const renderContextRunner: RenderContextRunner = {
     return stack[stack.length - 1] ?? { context: {}, templateDepth: 0 }
   },
   withStore(store, run) {
+    const removeStore = () => {
+      const idx = stack.lastIndexOf(store)
+      if (idx !== -1) stack.splice(idx, 1)
+    }
+
     stack.push(store)
     let popOnExit = true
     try {
       const result = run()
       if (isPromise(result)) {
         popOnExit = false
-        return result.finally(() => {
-          stack.pop()
-        }) as ReturnType<typeof run>
+        return result.finally(removeStore) as ReturnType<typeof run>
       }
       return result
     } finally {
-      if (popOnExit) stack.pop()
+      if (popOnExit) removeStore()
     }
   }
 }

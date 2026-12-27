@@ -2,7 +2,7 @@
 import { ArrowRight, ChevronDown, GitCommitHorizontal, History } from 'lucide-svelte'
 import RevisionDiffView from '$lib/components/RevisionDiffView.svelte'
 import { DIFF_TOO_LARGE_MESSAGE } from '$lib/diff/lines.js'
-import { formatDateTime, formatTimeAgo, toDatetimeAttr } from '$lib/format.js'
+import { formatBuildDate, formatDateTime, formatTimeAgo, toDatetimeAttr } from '$lib/format.js'
 import type { RevisionDiffLine } from '$lib/db/revisions.js'
 import type { RecentChange } from '$lib/db/types.js'
 
@@ -30,11 +30,7 @@ const inFlight = new Map<number, Promise<DiffPayload>>()
 const grouped = $derived.by(() => {
   const map = new Map<string, RecentChange[]>()
   for (const change of changes) {
-    const day = new Date(change.created_at).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    })
+    const day = formatBuildDate(change.created_at)
     if (!map.has(day)) map.set(day, [])
     map.get(day)!.push(change)
   }
@@ -133,8 +129,9 @@ function toggleExpanded(change: RecentChange) {
         <div class="flex items-center gap-3 mb-3">
           <span
             class="text-xs font-semibold uppercase tracking-wider text-base-content/40 whitespace-nowrap"
-            >{day}</span
           >
+            {day}
+          </span>
           <div class="flex-1 border-t border-base-200"></div>
         </div>
         <div class="space-y-1">
@@ -225,6 +222,7 @@ function toggleExpanded(change: RecentChange) {
                     href="/wiki/{change.slug}/history"
                     class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-base-200
                            text-base-content/40 hover:text-base-content transition-all"
+                    aria-label="View history for {change.title}"
                     title="View history"
                   >
                     <History size={13} />
@@ -233,6 +231,7 @@ function toggleExpanded(change: RecentChange) {
                     href="/wiki/{change.slug}"
                     class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-base-200
                            text-base-content/40 hover:text-primary transition-all"
+                    aria-label="View page {change.title}"
                     title="View page"
                   >
                     <ArrowRight size={13} />

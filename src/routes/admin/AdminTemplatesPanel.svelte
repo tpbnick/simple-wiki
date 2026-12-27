@@ -29,16 +29,19 @@ let {
       <tr class="bg-base-200/60 border-b border-base-200">
         <th
           class="text-left px-4 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-          >Name</th
         >
+          Name
+        </th>
         <th
           class="text-left px-3 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-          >Updated</th
         >
+          Updated
+        </th>
         <th
           class="text-right px-4 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-          >Actions</th
         >
+          Actions
+        </th>
       </tr>
     </thead>
     <tbody class="divide-y divide-base-200">
@@ -63,23 +66,27 @@ let {
               <a
                 href="/wiki/{tmpl.slug}/edit"
                 class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-base-200 text-base-content/50 hover:text-base-content transition-all"
-                title="Edit"><Pencil size={13} /></a
+                title="Edit"
               >
+                <Pencil size={13} />
+              </a>
               <button
                 onclick={() => onDelete({ type: 'page', id: tmpl.slug, label: tmpl.title })}
                 class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-error/10 text-base-content/50 hover:text-error transition-all"
-                title="Delete"><Trash2 size={13} /></button
+                title="Delete"
               >
+                <Trash2 size={13} />
+              </button>
             </div>
           </td>
         </tr>
       {/each}
       {#if templates.length === 0}
-        <tr
-          ><td colspan="3" class="text-center py-12 text-base-content/30 text-sm"
-            >No templates yet.</td
-          ></tr
-        >
+        <tr>
+          <td colspan="3" class="text-center py-12 text-base-content/30 text-sm">
+            No templates yet.
+          </td>
+        </tr>
       {/if}
     </tbody>
   </table>

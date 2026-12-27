@@ -1,5 +1,10 @@
 import { openDatabase } from './connection.js'
+import { escapeLikePattern } from './pages.js'
 import type { Upload } from './types.js'
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -76,17 +81,34 @@ export function renameUpload(oldFilename: string, newFilename: string): void {
   db.transaction(() => {
     statements.renameUpload.run(newFilename, oldFilename)
 
-    const replacements: Array<[string, string]> = [
-      [`/uploads/${oldFilename}`, `/uploads/${newFilename}`]
+    const rawFrom = `/uploads/${oldFilename}`
+    const rawTo = `/uploads/${newFilename}`
+    const encodedFrom = `/uploads/${encodeURIComponent(oldFilename)}`
+    const encodedTo = `/uploads/${encodeURIComponent(newFilename)}`
+
+    const replacements: Array<[RegExp, string]> = [
+      [new RegExp(`${escapeRegExp(rawFrom)}(?![A-Za-z0-9._~%-])`, 'g'), rawTo]
     ]
-    const encodedOld = `/uploads/${encodeURIComponent(oldFilename)}`
-    const encodedNew = `/uploads/${encodeURIComponent(newFilename)}`
-    if (encodedOld !== replacements[0][0]) {
-      replacements.push([encodedOld, encodedNew])
+    if (encodedFrom !== rawFrom) {
+      replacements.push([
+        new RegExp(`${escapeRegExp(encodedFrom)}(?![A-Za-z0-9._~%-])`, 'g'),
+        encodedTo
+      ])
     }
 
-    for (const [from, to] of replacements) {
-      statements.bulkReplaceContent.run(from, to)
+    const candidates = statements.getPagesReferencingUploadContent.all(
+      `%${escapeLikePattern(rawFrom)}%`,
+      `%${escapeLikePattern(encodedFrom)}%`
+    )
+
+    for (const page of candidates) {
+      let updated = page.content
+      for (const [pattern, replacement] of replacements) {
+        updated = updated.replace(pattern, () => replacement)
+      }
+      if (updated !== page.content) {
+        statements.updatePageContentById.run(updated, page.id)
+      }
     }
   })()
 }

@@ -10,7 +10,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props()
   <title>Recent Changes — Wiki</title>
 </svelte:head>
 
-<div class="px-6 py-8 lg:px-10 max-w-3xl">
+<div class="mx-auto px-6 py-8 lg:px-10 max-w-3xl">
   <RecentChangesToolbar
     changeCount={data.changes.length}
     revisionRetention={data.revisionRetention}

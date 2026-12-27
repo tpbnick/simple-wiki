@@ -38,12 +38,12 @@ export function applyRevisionRetentionFromForm(
   }
 
   const limit = Number(raw)
-  if (!Number.isInteger(limit) || limit < 1) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100_000) {
     return {
       ok: false,
       data: {
         tab,
-        retentionError: 'Enter a positive whole number, or leave blank to keep all revisions'
+        retentionError: 'Enter a whole number between 1 and 100,000, or leave blank to keep all'
       }
     }
   }

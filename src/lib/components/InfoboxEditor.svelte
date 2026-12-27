@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Upload, X, ImageIcon, Type, GripVertical } from 'lucide-svelte'
+import { Upload, X, ImageIcon, Type, GripVertical, Loader2 } from 'lucide-svelte'
 import {
   createImageEntry,
   createTextEntry,
@@ -28,6 +28,7 @@ let {
 
 let draggedIndex = $state<number | null>(null)
 let dropIndex = $state<number | null>(null)
+let dragAllowedIndex = $state<number | null>(null)
 
 function update(partial: Partial<InfoboxData>) {
   onupdate({ ...data, ...partial })
@@ -68,6 +69,10 @@ function entryKey(entry: InfoboxEntry, index: number): string {
 }
 
 function handleDragStart(index: number, event: DragEvent) {
+  if (dragAllowedIndex !== index) {
+    event.preventDefault()
+    return
+  }
   draggedIndex = index
   dropIndex = index
   event.dataTransfer?.setData('text/plain', String(index))
@@ -75,22 +80,25 @@ function handleDragStart(index: number, event: DragEvent) {
 }
 
 function handleDragOver(index: number, event: DragEvent) {
+  if (draggedIndex === null) return
   event.preventDefault()
   dropIndex = index
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
 function handleDrop(index: number, event: DragEvent) {
-  event.preventDefault()
   if (draggedIndex === null) return
+  event.preventDefault()
   moveEntry(draggedIndex, index)
   draggedIndex = null
   dropIndex = null
+  dragAllowedIndex = null
 }
 
 function handleDragEnd() {
   draggedIndex = null
   dropIndex = null
+  dragAllowedIndex = null
 }
 
 function parseSizeInput(value: string): number | undefined {
@@ -101,6 +109,11 @@ function parseSizeInput(value: string): number | undefined {
   return Math.min(100, Math.max(1, parsed))
 }
 </script>
+
+<svelte:window
+  onpointerup={() => (dragAllowedIndex = null)}
+  onpointercancel={() => (dragAllowedIndex = null)}
+/>
 
 <aside class="wiki-infobox wiki-infobox-editor not-prose">
   <table>
@@ -123,12 +136,15 @@ function parseSizeInput(value: string): number | undefined {
       {#each data.entries as entry, index (entryKey(entry, index))}
         {#if entry.type === 'text'}
           <tr
-            class="infobox-editor-row"
-            class:infobox-row-dragging={draggedIndex === index}
-            class:infobox-row-drop-target={dropIndex === index &&
-              draggedIndex !== null &&
-              draggedIndex !== index}
-            draggable={data.entries.length > 1}
+            class={[
+              'infobox-editor-row',
+              draggedIndex === index && 'infobox-row-dragging',
+              dropIndex === index &&
+                draggedIndex !== null &&
+                draggedIndex !== index &&
+                'infobox-row-drop-target'
+            ]}
+            draggable={data.entries.length > 1 && dragAllowedIndex === index}
             ondragstart={(event) => handleDragStart(index, event)}
             ondragover={(event) => handleDragOver(index, event)}
             ondrop={(event) => handleDrop(index, event)}
@@ -136,9 +152,25 @@ function parseSizeInput(value: string): number | undefined {
           >
             <td class="infobox-drag-cell">
               {#if data.entries.length > 1}
-                <span class="infobox-drag-handle" aria-hidden="true" title="Drag to reorder">
+                <button
+                  type="button"
+                  class="infobox-drag-handle"
+                  title="Drag to reorder (or use Arrow Up/Down)"
+                  aria-label="Reorder row {index + 1} (Arrow Up or Down)"
+                  onpointerdown={() => (dragAllowedIndex = index)}
+                  onpointerup={() => (dragAllowedIndex = null)}
+                  onkeydown={(e) => {
+                    if (e.key === 'ArrowUp' && index > 0) {
+                      e.preventDefault()
+                      moveEntry(index, index - 1)
+                    } else if (e.key === 'ArrowDown' && index < data.entries.length - 1) {
+                      e.preventDefault()
+                      moveEntry(index, index + 1)
+                    }
+                  }}
+                >
                   <GripVertical size={14} />
-                </span>
+                </button>
               {/if}
             </td>
             <th scope="row">
@@ -182,12 +214,15 @@ function parseSizeInput(value: string): number | undefined {
           </tr>
         {:else}
           <tr
-            class="infobox-editor-row"
-            class:infobox-row-dragging={draggedIndex === index}
-            class:infobox-row-drop-target={dropIndex === index &&
-              draggedIndex !== null &&
-              draggedIndex !== index}
-            draggable={data.entries.length > 1}
+            class={[
+              'infobox-editor-row',
+              draggedIndex === index && 'infobox-row-dragging',
+              dropIndex === index &&
+                draggedIndex !== null &&
+                draggedIndex !== index &&
+                'infobox-row-drop-target'
+            ]}
+            draggable={data.entries.length > 1 && dragAllowedIndex === index}
             ondragstart={(event) => handleDragStart(index, event)}
             ondragover={(event) => handleDragOver(index, event)}
             ondrop={(event) => handleDrop(index, event)}
@@ -195,9 +230,25 @@ function parseSizeInput(value: string): number | undefined {
           >
             <td class="infobox-drag-cell">
               {#if data.entries.length > 1}
-                <span class="infobox-drag-handle" aria-hidden="true" title="Drag to reorder">
+                <button
+                  type="button"
+                  class="infobox-drag-handle"
+                  title="Drag to reorder (or use Arrow Up/Down)"
+                  aria-label="Reorder row {index + 1} (Arrow Up or Down)"
+                  onpointerdown={() => (dragAllowedIndex = index)}
+                  onpointerup={() => (dragAllowedIndex = null)}
+                  onkeydown={(e) => {
+                    if (e.key === 'ArrowUp' && index > 0) {
+                      e.preventDefault()
+                      moveEntry(index, index - 1)
+                    } else if (e.key === 'ArrowDown' && index < data.entries.length - 1) {
+                      e.preventDefault()
+                      moveEntry(index, index + 1)
+                    }
+                  }}
+                >
                   <GripVertical size={14} />
-                </span>
+                </button>
               {/if}
             </td>
             <td colspan="2" class="infobox-image">
@@ -208,7 +259,10 @@ function parseSizeInput(value: string): number | undefined {
                 class="hidden"
                 accept="image/*"
                 disabled={uploading && uploadingEntryIndex === index}
-                onchange={(event) => onupload(event.currentTarget.files, index)}
+                onchange={(event) => {
+                  onupload(event.currentTarget.files, index)
+                  event.currentTarget.value = ''
+                }}
               />
 
               {#if entry.image}
@@ -279,7 +333,7 @@ function parseSizeInput(value: string): number | undefined {
                   aria-disabled={uploading && uploadingEntryIndex === index}
                 >
                   {#if uploading && uploadingEntryIndex === index}
-                    <span class="loading loading-spinner loading-xs"></span>
+                    <Loader2 size={13} class="animate-spin" />
                   {:else}
                     <Upload size={14} />
                   {/if}

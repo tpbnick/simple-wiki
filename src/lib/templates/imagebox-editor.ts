@@ -1,7 +1,9 @@
 import { escapeHtml } from '$lib/html.js'
 import { isInsideCode } from './infobox-editor.js'
 import { renderWikiInlineMarkdown } from '$lib/markdown/inline.js'
+import { getRenderContext } from '$lib/markdown/render-context.js'
 import {
+  decodeTemplateParamValue,
   encodeTemplateParamValue,
   partsToParamRecord,
   splitTemplateParamString
@@ -31,8 +33,7 @@ export interface ImageBoxMatch {
   raw: string
 }
 
-const IMAGEBOX_PATTERN = /\{\{ImageBox\|([^}]+)\}\}/g
-const IMAGE_KEY_PATTERN = /^@img\d+(_cap)?$/
+const IMAGEBOX_PATTERN = /\{\{ImageBox\|((?:[^}]|\}(?!\}))+)\}\}/g
 const DEFAULT_COLUMNS = 4
 /** Captions at or above this length use at most two images per row. */
 export const LONG_CAPTION_CHARS = 48
@@ -76,10 +77,10 @@ function imageFromOrderToken(token: string, params: Record<string, string>): Ima
   }
 }
 
-function parseImageBoxParamString(paramString: string): ImageBoxData {
+function parseImageBoxParamString(paramString: string, fallbackId?: string): ImageBoxData {
   const parts = splitParamParts(paramString)
   const params = partsToRecord(parts)
-  const id = params['@id'] ?? newImageBoxId()
+  const id = params['@id'] ?? fallbackId ?? newImageBoxId()
   const columns = parseColumns(params.columns)
 
   const orderValue = orderParamValue(params)
@@ -104,7 +105,7 @@ function parseImageBoxParamString(paramString: string): ImageBoxData {
     if (equalsIndex <= 0) continue
 
     const key = part.slice(0, equalsIndex).trim()
-    const value = part.slice(equalsIndex + 1).trim()
+    const value = decodeTemplateParamValue(part.slice(equalsIndex + 1).trim())
 
     if (
       key === '@id' ||
@@ -112,7 +113,6 @@ function parseImageBoxParamString(paramString: string): ImageBoxData {
       TEMPLATE_ORDER_PARAM_KEYS.includes(key as (typeof TEMPLATE_ORDER_PARAM_KEYS)[number])
     )
       continue
-    if (IMAGE_KEY_PATTERN.test(key)) continue
 
     if (/^@img\d+$/.test(key)) {
       images.push({ id: newItemId(), image: value, caption: '' })
@@ -145,11 +145,48 @@ export function createDefaultImageBox(): ImageBoxData {
 }
 
 export function imageBoxDataFromParams(params: Record<string, string>): ImageBoxData {
-  return parseImageBoxParamString(
-    Object.entries(params)
-      .map(([key, value]) => `${key}=${value}`)
-      .join('|')
-  )
+  const id = params['@id'] ?? newImageBoxId()
+  const columns = parseColumns(params.columns)
+  const orderValue = orderParamValue(params)
+
+  if (orderValue) {
+    const images = orderValue
+      .split(',')
+      .map((token) => token.trim())
+      .filter((token) => token.startsWith('@img'))
+      .map((token) => imageFromOrderToken(token, params))
+
+    return {
+      id,
+      columns,
+      images: normalizeItemIds(images.length > 0 ? images : [createImageBoxItem()])
+    }
+  }
+
+  const images: ImageBoxItem[] = []
+  for (const [key, value] of Object.entries(params)) {
+    if (
+      key === '@id' ||
+      key === 'columns' ||
+      TEMPLATE_ORDER_PARAM_KEYS.includes(key as (typeof TEMPLATE_ORDER_PARAM_KEYS)[number])
+    ) {
+      continue
+    }
+    if (/^@img\d+$/.test(key)) {
+      images.push({ id: newItemId(), image: value, caption: '' })
+      continue
+    }
+    if (/^@img\d+_cap$/.test(key)) {
+      const last = images[images.length - 1]
+      if (last) last.caption = value
+    }
+  }
+
+  return {
+    id,
+    columns,
+    images: normalizeItemIds(images.length > 0 ? images : [createImageBoxItem()])
+  }
 }
 
 export function findAllImageBoxesInContent(content: string): ImageBoxMatch[] {
@@ -163,7 +200,7 @@ export function findAllImageBoxesInContent(content: string): ImageBoxMatch[] {
     if (isInsideCode(content, start, end)) continue
 
     matches.push({
-      data: parseImageBoxParamString(match[1]),
+      data: parseImageBoxParamString(match[1], `ib-anon-${matches.length}`),
       start,
       end,
       raw: match[0]
@@ -253,6 +290,7 @@ function captionAltText(caption: string): string {
 export function renderImageBoxCaption(caption: string): string {
   const trimmed = caption.trim()
   if (!trimmed) return ''
+  const wikiLinks = getRenderContext().wikiLinks ?? {}
 
   return trimmed
     .split(/\n{2,}/)
@@ -261,7 +299,7 @@ export function renderImageBoxCaption(caption: string): string {
     .map((block) => {
       const lines = block
         .split('\n')
-        .map((line) => renderWikiInlineMarkdown(line))
+        .map((line) => renderWikiInlineMarkdown(line, wikiLinks))
         .join('<br />')
       return `<span class="imagebox-caption-block">${lines}</span>`
     })

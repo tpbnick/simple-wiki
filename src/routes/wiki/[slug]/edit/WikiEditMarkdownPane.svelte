@@ -21,8 +21,9 @@ let {
 </script>
 
 <div
-  class="flex flex-col border-base-300 min-h-0 flex-1 md:flex-none md:w-1/2 md:border-r"
-  class:w-full={!showPreview}
+  class="flex flex-col border-base-300 min-h-0 flex-1 {showPreview
+    ? 'md:flex-none md:w-1/2 md:border-r'
+    : 'w-full'}"
 >
   <div
     class="px-2 py-1 text-xs font-medium text-base-content/50 bg-base-200 border-b border-base-300"

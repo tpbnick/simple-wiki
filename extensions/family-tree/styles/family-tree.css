@@ -17,6 +17,11 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  height: calc(100vh - 3.5rem);
+  height: calc(100dvh - 3.5rem);
+}
+
+.extension-manage__body .ft-page {
   height: 100%;
 }
 
@@ -200,13 +205,14 @@
 
 .ft-canvas {
   position: relative;
-  margin: 4rem auto;
-  transform-origin: center top;
+  margin: 0;
+  transform-origin: 0 0;
 }
 
 .ft-edges {
   position: absolute;
   inset: 0;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -331,10 +337,12 @@
 .ft-editor {
   width: 100%;
   flex: 1;
+  min-width: 0;
   min-height: 0;
-  flex-shrink: 0;
+  box-sizing: border-box;
   background: var(--color-base-100);
-  padding: 1rem;
+  padding: 1.25rem;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -350,6 +358,7 @@
   font-size: 1.1rem;
   font-weight: 700;
   margin: 0.35rem 0 1rem;
+  overflow-wrap: anywhere;
 }
 
 .ft-editor__notice {
@@ -363,6 +372,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  min-width: 0;
   margin-bottom: 0.85rem;
   font-size: 0.8rem;
 }
@@ -372,6 +382,9 @@
 }
 
 .ft-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid var(--wiki-border);
   border-radius: 0.5rem;
   padding: 0.45rem 0.6rem;
@@ -380,8 +393,9 @@
 
 .ft-field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.65rem;
+  min-width: 0;
 }
 
 .ft-editor__actions {
@@ -399,20 +413,32 @@
   border-radius: var(--radius-box);
 }
 
-/* Embed contains wiki links but is not itself a clickable card. */
-.wiki-family-tree-embed.wiki-card:hover,
-.wiki-family-tree-embed.wiki-card:has(a, button):hover {
-  box-shadow: var(--shadow-sm);
-  border-color: var(--wiki-border);
-  transform: none;
-}
-
 .wiki-family-tree-embed__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   margin-bottom: 0.75rem;
+}
+
+.wiki-family-tree-embed__edit {
+  display: inline-flex;
+  align-items: center;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--color-base-content) 65%, transparent);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.wiki-family-tree-embed__edit:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
 }
 
 .wiki-family-tree-embed__title {
@@ -433,10 +459,6 @@
 .wiki-family-tree-embed .ft-nodes {
   position: absolute;
   inset: 0;
-}
-
-.wiki-family-tree-embed .ft-canvas {
-  margin: 0;
 }
 
 .wiki-family-tree-embed .ft-node p {

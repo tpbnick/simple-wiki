@@ -2,13 +2,13 @@
 
 ## Cannot sign in
 
-| Problem                        | What to try                                                                                                                                                                          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Forgot admin password          | In Docker: `docker exec <container> node scripts/reset-password.mjs admin` (prints a new temp password). Locally: `bun run reset-password -- admin`. Or check first-boot server logs |
-| "Invalid username or password" | Check caps lock. Usernames are case-sensitive                                                                                                                                        |
-| Redirected to change password  | Normal on first login — set a new password at `/admin/change-password`                                                                                                               |
-| "Too many login attempts"      | Wait about 15 minutes, then try again                                                                                                                                                |
-| Page requires login to read    | Public read may be off — sign in, or ask your host to enable `PUBLIC_READ`                                                                                                           |
+| Problem                        | What to try                                                                                                                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forgot admin password          | In Docker: `docker exec -u wiki <container> node scripts/reset-password.mjs admin` (prints a new temp password). Locally: `bun run reset-password -- admin`. Or check first-boot server logs |
+| "Invalid username or password" | Check caps lock. Usernames are case-sensitive                                                                                                                                                |
+| Redirected to change password  | Normal on first login — set a new password at `/admin/change-password`                                                                                                                       |
+| "Too many login attempts"      | Wait about 15 minutes, then try again                                                                                                                                                        |
+| Page requires login to read    | Public read may be off — sign in, or ask your host to enable `PUBLIC_READ`                                                                                                                   |
 
 ## Page won't save
 
@@ -52,7 +52,7 @@
 
 | Problem           | What to try                                                                                |
 | ----------------- | ------------------------------------------------------------------------------------------ |
-| Import fails      | Use a valid Simple-Wiki backup zip. Check **Fully overwrite existing database**            |
+| Import fails      | Use a valid Simple-Wiki backup zip and confirm the database overwrite acknowledgement      |
 | 413 / too large   | Increase `BODY_SIZE_LIMIT` (defaults to `512M` with `bun run start` / Docker) and restart  |
 | 503 during import | Normal — the database is swapping. Wait a few seconds and refresh                          |
 | Missing uploads   | Enable **Restore uploads** during import. Files on disk that aren't in the backup are kept |

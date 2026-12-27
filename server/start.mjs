@@ -19,7 +19,9 @@ if (!process.env.BODY_SIZE_LIMIT) {
 }
 
 const useHttpProtoFix =
-  process.env.COOKIE_SECURE === 'false' && !process.env.ORIGIN && !process.env.PROTOCOL_HEADER
+  process.env.COOKIE_SECURE?.trim().toLowerCase() === 'false' &&
+  !process.env.ORIGIN &&
+  !process.env.PROTOCOL_HEADER
 
 if (useHttpProtoFix) {
   process.env.PROTOCOL_HEADER = 'x-forwarded-proto'

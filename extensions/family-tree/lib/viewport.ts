@@ -7,7 +7,7 @@ export interface TreeViewportState {
   scale: number
 }
 
-/** Centers the root person near the top and zooms out to fit the full tree. */
+/** Centers the tree within the viewport and zooms out to fit when needed. */
 export function computeInitialTreeView(
   layout: TreeLayout,
   rootId: string,
@@ -37,13 +37,16 @@ export function computeInitialTreeView(
     1
   )
 
-  const scale = Math.max(0.35, Math.min(1, fitScale * 0.82))
+  const scale = Math.max(0.35, Math.min(1, fitScale * 0.88))
 
-  const rootCenterX = root.x + offsetX + NODE_WIDTH / 2
-  const rootTop = root.y
+  const treeCenterX = (minX + maxX) / 2
+  const scaledHeight = treeHeight * scale
 
-  let panX = viewportWidth / 2 - rootCenterX * scale
-  let panY = padding - rootTop * scale
+  let panX = viewportWidth / 2 - treeCenterX * scale
+  let panY =
+    scaledHeight < viewportHeight - padding * 2
+      ? Math.max(padding, (viewportHeight - scaledHeight) * 0.35) - minY * scale
+      : padding - minY * scale
 
   const scaledMinX = minX * scale + panX
   const scaledMaxX = maxX * scale + panX

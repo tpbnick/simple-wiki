@@ -54,23 +54,39 @@ function sortVariantEntries(entries: InfoboxEntry[], config: InfoboxConfig): Inf
   const { fieldOrder = [], labelMap = {} } = config
   const images = entries.filter((entry) => entry.type === 'image')
   const textEntries = entries.filter((entry): entry is InfoboxTextEntry => entry.type === 'text')
-  const paramKeys = new Set(textEntries.map((entry) => entry.label.toLowerCase()))
 
-  const orderedLabels = [
-    ...fieldOrder.filter((field) => paramKeys.has(field.toLowerCase())),
-    ...textEntries
-      .map((entry) => entry.label)
-      .filter((label) => !fieldOrder.includes(label.toLowerCase()))
-  ]
+  const buckets = new Map<string, InfoboxTextEntry[]>()
+  for (const entry of textEntries) {
+    const key = entry.label.toLowerCase()
+    const list = buckets.get(key)
+    if (list) list.push(entry)
+    else buckets.set(key, [entry])
+  }
 
-  const textByLabel = new Map(textEntries.map((entry) => [entry.label, entry]))
-  const orderedText = orderedLabels
-    .map((label) => textByLabel.get(label))
-    .filter((entry): entry is InfoboxTextEntry => !!entry)
-    .map((entry) => ({
+  const orderedText: InfoboxTextEntry[] = []
+  const consumedKeys = new Set<string>()
+
+  for (const field of fieldOrder) {
+    const key = field.toLowerCase()
+    const list = buckets.get(key)
+    if (!list) continue
+    consumedKeys.add(key)
+    for (const entry of list) {
+      orderedText.push({
+        ...entry,
+        label: labelMap[key] ?? entry.label
+      })
+    }
+  }
+
+  for (const entry of textEntries) {
+    const key = entry.label.toLowerCase()
+    if (consumedKeys.has(key)) continue
+    orderedText.push({
       ...entry,
-      label: labelMap[entry.label.toLowerCase()] ?? entry.label
-    }))
+      label: labelMap[key] ?? entry.label
+    })
+  }
 
   return [...images, ...orderedText]
 }

@@ -15,14 +15,6 @@ type CachedEmbed = {
   heldNodes: DocumentFragment | null
 }
 
-let cachedWikiPageSlugs: string[] | null = null
-let wikiPageSlugsPromise: Promise<string[]> | null = null
-
-function resetWikiPageSlugsCache(): void {
-  cachedWikiPageSlugs = null
-  wikiPageSlugsPromise = null
-}
-
 function readWikiPageSlugsFromRoot(root: HTMLElement): string[] | undefined {
   const raw = root.dataset.wikiPageSlugs
   if (!raw) return undefined
@@ -35,34 +27,17 @@ function readWikiPageSlugsFromRoot(root: HTMLElement): string[] | undefined {
   }
 }
 
-async function fetchWikiPageSlugs(): Promise<string[]> {
+async function fetchWikiPageSlugs(): Promise<string[] | null> {
   try {
     const response = await fetch('/api/pages/slugs')
-    if (!response.ok) return []
+    if (!response.ok) return null
     const body = await response.json().catch(() => null)
     return Array.isArray(body?.slugs)
       ? body.slugs.filter((slug: unknown): slug is string => typeof slug === 'string')
-      : []
+      : null
   } catch {
-    return []
+    return null
   }
-}
-
-/** Resolves wiki slugs from a preloaded list, root data attribute, or one cached API fetch. */
-async function resolveWikiPageSlugs(root: HTMLElement): Promise<string[]> {
-  const fromRoot = readWikiPageSlugsFromRoot(root)
-  if (fromRoot) return fromRoot
-
-  if (cachedWikiPageSlugs) return cachedWikiPageSlugs
-
-  if (!wikiPageSlugsPromise) {
-    wikiPageSlugsPromise = fetchWikiPageSlugs().then((slugs) => {
-      cachedWikiPageSlugs = slugs
-      return slugs
-    })
-  }
-
-  return wikiPageSlugsPromise
 }
 
 function familyTreeEmbedSignature(slug: string, treePayload: string): string {
@@ -136,19 +111,11 @@ function attachHeldNodes(mountPoint: HTMLElement, entry: CachedEmbed): void {
 }
 
 type TreeFetchResult =
-  | { ok: true; data: FamilyTreeData }
-  | { ok: false; title: string; message: string }
+  { ok: true; data: FamilyTreeData } | { ok: false; title: string; message: string }
 
-async function fetchTreeData(slug: string, isCancelled: () => boolean): Promise<TreeFetchResult> {
+async function fetchTreeData(slug: string): Promise<TreeFetchResult> {
   try {
     const response = await fetch(`/api/family-tree/${encodeURIComponent(slug)}`)
-    if (isCancelled()) {
-      return {
-        ok: false,
-        title: 'Family tree load cancelled',
-        message: 'Navigation interrupted the tree load.'
-      }
-    }
 
     if (response.status === 404) {
       const body = await response.json().catch(() => null)
@@ -174,13 +141,6 @@ async function fetchTreeData(slug: string, isCancelled: () => boolean): Promise<
 
     const body = await response.json().catch(() => null)
     const result = validateFamilyTreeData(body?.data)
-    if (isCancelled()) {
-      return {
-        ok: false,
-        title: 'Family tree load cancelled',
-        message: 'Navigation interrupted the tree load.'
-      }
-    }
 
     if (!result.ok) {
       return {
@@ -192,13 +152,6 @@ async function fetchTreeData(slug: string, isCancelled: () => boolean): Promise<
 
     return { ok: true, data: result.data }
   } catch {
-    if (isCancelled()) {
-      return {
-        ok: false,
-        title: 'Family tree load cancelled',
-        message: 'Navigation interrupted the tree load.'
-      }
-    }
     return {
       ok: false,
       title: 'Could not load family tree',
@@ -211,8 +164,30 @@ async function fetchTreeData(slug: string, isCancelled: () => boolean): Promise<
 export function createFamilyTreeEmbedCache() {
   const live = new Set<CachedEmbed>()
   const pendingTreeData = new Map<string, Promise<TreeFetchResult>>()
+  let cachedWikiPageSlugs: string[] | null = null
+  let wikiPageSlugsPromise: Promise<string[]> | null = null
   let syncQueue: Promise<void> = Promise.resolve()
   let syncGeneration = 0
+
+  async function resolveWikiPageSlugs(root: HTMLElement): Promise<string[]> {
+    const fromRoot = readWikiPageSlugsFromRoot(root)
+    if (fromRoot) return fromRoot
+
+    if (cachedWikiPageSlugs) return cachedWikiPageSlugs
+
+    if (!wikiPageSlugsPromise) {
+      wikiPageSlugsPromise = fetchWikiPageSlugs()
+        .then((slugs) => {
+          if (slugs !== null) cachedWikiPageSlugs = slugs
+          return slugs ?? []
+        })
+        .finally(() => {
+          wikiPageSlugsPromise = null
+        })
+    }
+
+    return wikiPageSlugsPromise
+  }
 
   function removeEntry(entry: CachedEmbed): void {
     unmount(entry.instance)
@@ -235,10 +210,10 @@ export function createFamilyTreeEmbedCache() {
     return undefined
   }
 
-  async function loadTreeData(slug: string, isCancelled: () => boolean): Promise<TreeFetchResult> {
+  async function loadTreeData(slug: string): Promise<TreeFetchResult> {
     let pending = pendingTreeData.get(slug)
     if (!pending) {
-      pending = fetchTreeData(slug, isCancelled).finally(() => {
+      pending = fetchTreeData(slug).finally(() => {
         pendingTreeData.delete(slug)
       })
       pendingTreeData.set(slug, pending)
@@ -251,25 +226,12 @@ export function createFamilyTreeEmbedCache() {
     slug: string,
     existingPageSlugs: string[],
     isCancelled: () => boolean
-  ): Promise<CachedEmbed> {
+  ): Promise<CachedEmbed | null> {
     mountPoint.replaceChildren()
     mountPoint.textContent = 'Loading tree…'
 
-    const fetched = await loadTreeData(slug, isCancelled)
-    if (isCancelled()) {
-      const entry: CachedEmbed = {
-        signature: familyTreeEmbedSignature(slug, ''),
-        instance: mountError(
-          mountPoint,
-          'Family tree load cancelled',
-          'Navigation interrupted the tree load.'
-        ),
-        mountPoint,
-        heldNodes: null
-      }
-      live.add(entry)
-      return entry
-    }
+    const fetched = await loadTreeData(slug)
+    if (isCancelled()) return null
 
     mountPoint.replaceChildren()
     const signature = familyTreeEmbedSignature(slug, '')
@@ -315,7 +277,9 @@ export function createFamilyTreeEmbedCache() {
 
       const liveEntry = findLiveAtMountPoint(mountPoint)
       if (liveEntry?.signature === signature) {
-        attachHeldNodes(mountPoint, liveEntry)
+        if (liveEntry.heldNodes) {
+          attachHeldNodes(mountPoint, liveEntry)
+        }
         seen.add(liveEntry)
         continue
       }
@@ -359,6 +323,7 @@ export function createFamilyTreeEmbedCache() {
       }
 
       const entry = await mountFromApi(mountPoint, slug, existingPageSlugs, isCancelled)
+      if (!entry) return
       if (isCancelled()) {
         removeEntry(entry)
         return
@@ -378,7 +343,9 @@ export function createFamilyTreeEmbedCache() {
         if (isCancelled() || generation !== syncGeneration) return
         await syncInternal(root, () => isCancelled() || generation !== syncGeneration)
       })
-      .catch(() => {})
+      .catch((error) => {
+        console.error('[family-tree] Failed to mount embed:', error)
+      })
   }
 
   /** Call before {@html} replaces article markup so canvas DOM can be reattached after. */
@@ -402,7 +369,8 @@ export function createFamilyTreeEmbedCache() {
       removeEntry(entry)
     }
     pendingTreeData.clear()
-    resetWikiPageSlugsCache()
+    cachedWikiPageSlugs = null
+    wikiPageSlugsPromise = null
   }
 
   return { sync, detachForHtmlSwap, destroy }

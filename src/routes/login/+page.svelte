@@ -1,6 +1,6 @@
 <script lang="ts">
 import { enhance } from '$app/forms'
-import { AlertCircle, BookOpen, Eye, EyeOff, X } from 'lucide-svelte'
+import { AlertCircle, BookOpen, Eye, EyeOff, Loader2, X } from 'lucide-svelte'
 import type { PageData, ActionData } from './$types'
 
 let { data, form }: { data: PageData; form: ActionData } = $props()
@@ -40,8 +40,9 @@ function dismissLoginError() {
 
 {#if loginError}
   <div
-    class="fixed top-4 left-1/2 z-50 w-[min(calc(100%-2rem),24rem)] -translate-x-1/2
-           alert alert-error shadow-lg border border-error/30 py-3"
+    class="fixed top-[4.5rem] left-1/2 z-[60] w-[min(calc(100%-2rem),24rem)] -translate-x-1/2
+           flex items-center gap-2.5 rounded-xl border border-error/35 bg-base-100 px-3.5 py-3
+           text-error shadow-lg"
     role="alert"
     aria-live="assertive"
     id="login-error"
@@ -50,7 +51,8 @@ function dismissLoginError() {
     <span class="flex-1 text-sm">{loginError}</span>
     <button
       type="button"
-      class="btn btn-ghost btn-xs btn-square shrink-0"
+      class="inline-flex items-center justify-center h-6 w-6 rounded-md text-current/75
+             hover:bg-base-content/10 hover:text-current transition-colors shrink-0"
       aria-label="Dismiss error"
       onclick={dismissLoginError}
     >
@@ -78,7 +80,7 @@ function dismissLoginError() {
       <form
         method="POST"
         class="space-y-4"
-        use:enhance={() => {
+        {@attach enhance(() => {
           pending = true
           clientError = null
           errorDismissed = false
@@ -86,12 +88,12 @@ function dismissLoginError() {
             try {
               const message = loginErrorMessage(result)
               if (message) clientError = message
-              await update({ reset: false })
+              await update({ reset: false, navigate: false })
             } finally {
               pending = false
             }
           }
-        }}
+        })}
       >
         <input type="hidden" name="next" value={data.next} />
 
@@ -162,7 +164,7 @@ function dismissLoginError() {
                  disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {#if pending}
-            <span class="loading loading-spinner loading-xs"></span>
+            <Loader2 size={14} class="animate-spin" />
           {/if}
           Sign in
         </button>

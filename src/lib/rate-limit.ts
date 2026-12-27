@@ -52,6 +52,11 @@ export function rateLimitRetryAfterSeconds(key: string, now = Date.now()): numbe
   return Math.max(0, Math.ceil((row.reset_at - now) / 1000))
 }
 
+/** Deletes a single rate-limit bucket (e.g., after a successful login). */
+export function resetRateLimit(key: string): void {
+  openDatabase().statements.deleteRateLimit.run(key)
+}
+
 /** Clears all rate-limit buckets. Intended for tests. */
 export function resetRateLimits(): void {
   openDatabase().statements.deleteAllRateLimits.run()

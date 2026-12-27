@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Loader2 } from 'lucide-svelte'
 import InfoboxEditor from '$lib/components/InfoboxEditor.svelte'
 import ImageBoxEditor from '$lib/components/ImageBoxEditor.svelte'
 import WikiArticleBody from '$lib/components/WikiArticleBody.svelte'
@@ -54,7 +55,7 @@ let {
   >
     Preview
     {#if previewLoading}
-      <span class="loading loading-dots loading-xs"></span>
+      <Loader2 size={12} class="animate-spin text-primary" />
     {/if}
   </div>
   <div
@@ -73,7 +74,7 @@ let {
       />
     {/if}
     {#each imageBoxMatches as match (match.data.id)}
-      {@const boxData = imageBoxDataById[match.data.id] ?? match.data}
+      {const boxData = $derived(imageBoxDataById[match.data.id] ?? match.data)}
       <ImageBoxEditor
         data={boxData}
         uploading={imageBoxUploading && imageBoxUploadingBoxId === match.data.id}
@@ -88,7 +89,7 @@ let {
     {#if previewError}
       <p class="text-error text-sm">{previewError}</p>
     {:else if previewHtml}
-      <WikiArticleBody html={previewHtml} {existingPageSlugs} />
+      <WikiArticleBody html={previewHtml} {existingPageSlugs} isPreview />
     {:else}
       <p class="text-base-content/30 italic text-sm">Preview will appear here…</p>
     {/if}

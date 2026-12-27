@@ -8,12 +8,15 @@ import {
   createWikiUser,
   deleteWikiUser,
   getAllUploads,
+  getHomePageSlug,
   getPageSummaries,
   getRecentRevisions,
   getRevisionRetentionLimit,
   getUploadsTotalBytes,
   listUsers,
+  resetWikiUserPassword,
   searchContentPageSummaries,
+  setHomePageSlug,
   setWikiUserAdmin
 } from '$lib/db/index.js'
 import { getExtensions, isExtensionEnabled } from '$lib/extensions/index.js'
@@ -21,6 +24,7 @@ import { hashPasswordAsync, generatePassword } from '$lib/auth.js'
 import { getAppVersion, getWikiName } from '$lib/wiki-identity.js'
 import { requireAdminPage } from '$lib/admin-access.js'
 import { enforceFormWriteRateLimit } from '$lib/server/form-rate-limit.js'
+import { executeChangePassword, failChangePassword } from '$lib/server/change-password-action.js'
 import { handleRevisionRetentionAction } from '$lib/server/revision-retention-action.js'
 import { handleExtensionToggleAction } from '$lib/server/extension-toggle-action.js'
 import type { PageServerLoad, Actions, RequestEvent } from './$types'
@@ -46,8 +50,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const tab = url.searchParams.get('tab') ?? 'pages'
   const contentPageCount = countContentPages()
   const pagesQuery = (url.searchParams.get('pagesQ') ?? '').trim()
-  const pagesPage = Math.max(1, Number(url.searchParams.get('pagesPage') ?? '1') || 1)
-  const pagesResult =
+  const rawPagesPage = Number(url.searchParams.get('pagesPage') ?? '1')
+  let pagesPage = Number.isFinite(rawPagesPage) && rawPagesPage >= 1 ? Math.floor(rawPagesPage) : 1
+  let pagesResult =
     tab === 'pages'
       ? searchContentPageSummaries({
           query: pagesQuery,
@@ -55,7 +60,25 @@ export const load: PageServerLoad = async ({ locals, url }) => {
           offset: (pagesPage - 1) * ADMIN_PAGES_PAGE_SIZE
         })
       : { pages: [], total: contentPageCount }
+
+  if (tab === 'pages') {
+    const totalPages = Math.max(1, Math.ceil(pagesResult.total / ADMIN_PAGES_PAGE_SIZE))
+    if (pagesPage > totalPages) {
+      pagesPage = totalPages
+      pagesResult = searchContentPageSummaries({
+        query: pagesQuery,
+        limit: ADMIN_PAGES_PAGE_SIZE,
+        offset: (pagesPage - 1) * ADMIN_PAGES_PAGE_SIZE
+      })
+    }
+  }
   const extensions = getExtensions()
+  const homepageOptions =
+    tab === 'pages'
+      ? [...getPageSummaries('article'), ...getPageSummaries('help')]
+          .map((page) => ({ slug: page.slug, title: page.title, namespace: page.namespace }))
+          .sort((a, b) => a.title.localeCompare(b.title))
+      : []
 
   return {
     pages: pagesResult.pages,
@@ -63,6 +86,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     pagesQuery,
     pagesPage,
     pagesPageSize: ADMIN_PAGES_PAGE_SIZE,
+    homePageSlug: getHomePageSlug(),
+    homepageOptions,
     contentPageCount,
     uploadCount: countUploads(),
     uploadsTotalBytes: getUploadsTotalBytes(),
@@ -93,6 +118,28 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 }
 
 export const actions: Actions = {
+  setHomePage: async (event) => {
+    requireAdminPage(event.locals, { next: '/admin?tab=pages' })
+    const rateLimited = enforceFormWriteRateLimit(
+      event.locals,
+      event.getClientAddress,
+      'admin-set-homepage',
+      { field: 'homePageError', tab: 'pages' }
+    )
+    if (rateLimited) return rateLimited
+
+    const formData = await event.request.formData()
+    const slug = String(formData.get('slug') ?? '').trim()
+
+    try {
+      const savedSlug = setHomePageSlug(slug)
+      return { homePageSaved: savedSlug, tab: 'pages' }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not update homepage'
+      return fail(400, { homePageError: message, tab: 'pages' })
+    }
+  },
+
   createUser: async (event) => {
     const rateLimited = userActionGuard(event, 'admin-create-user')
     if (rateLimited) return rateLimited
@@ -161,6 +208,29 @@ export const actions: Actions = {
     }
   },
 
+  resetUserPassword: async (event) => {
+    const rateLimited = userActionGuard(event, 'admin-reset-user-password')
+    if (rateLimited) return rateLimited
+
+    const userId = readUserId(await event.request.formData())
+    if (!userId) return fail(400, { userError: 'Invalid user', tab: 'users' })
+    if (userId === event.locals.user?.id) {
+      return fail(400, {
+        userError: 'Use Change password to update your own password',
+        tab: 'users'
+      })
+    }
+
+    try {
+      const password = generatePassword(14)
+      const user = resetWikiUserPassword(userId, await hashPasswordAsync(password))
+      return { passwordReset: { username: user.username, password }, tab: 'users' }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not reset password'
+      return fail(400, { userError: message, tab: 'users' })
+    }
+  },
+
   updateRevisionRetention: async ({ request, locals, getClientAddress }) => {
     requireAdminPage(locals, { next: '/admin?tab=recent' })
     return handleRevisionRetentionAction(await request.formData(), locals, getClientAddress, {
@@ -171,5 +241,12 @@ export const actions: Actions = {
   toggleExtension: async ({ request, locals, getClientAddress }) => {
     requireAdminPage(locals, { next: '/admin?tab=extensions' })
     return handleExtensionToggleAction(await request.formData(), locals, getClientAddress)
+  },
+
+  changePassword: async ({ request, locals, cookies, getClientAddress }) => {
+    requireAdminPage(locals, { next: '/admin' })
+    const result = await executeChangePassword({ request, locals, cookies, getClientAddress })
+    if (!result.ok) return failChangePassword(result, 'passwordError')
+    return { passwordChanged: true }
   }
 }

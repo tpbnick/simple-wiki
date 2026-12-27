@@ -20,9 +20,6 @@ export function runClientTemplateParse(
   disabledExtensions: Array<{ id: string; name: string; templates: string[] }> = []
 ): string | null {
   const allowed = new Set(enabledIds)
-  const disabledById = new Map(
-    disabledExtensions.map((extension) => [extension.id, extension.name])
-  )
 
   for (const [path, module] of Object.entries(templateModules)) {
     const id = extensionIdFromGlobPath(path)
@@ -31,12 +28,10 @@ export function runClientTemplateParse(
     if (result != null) return result
   }
 
-  for (const [path, module] of Object.entries(templateModules)) {
-    const id = extensionIdFromGlobPath(path)
-    const extensionName = id ? disabledById.get(id) : undefined
-    if (!extensionName) continue
-    const result = module.renderPreviewTemplate?.(name, params, extensionData, canEdit)
-    if (result != null) return renderExtensionDisabledHtml(extensionName)
+  for (const extension of disabledExtensions) {
+    if (extension.templates.includes(name)) {
+      return renderExtensionDisabledHtml(extension.name)
+    }
   }
 
   return null

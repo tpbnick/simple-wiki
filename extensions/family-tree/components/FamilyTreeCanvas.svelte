@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Tooltip } from 'bits-ui'
 import { layoutFamilyTree } from '../lib/layout.js'
 import { getPaternalLineage } from '../lib/lineage.js'
 import { renderWikiInlineMarkdown } from '$lib/markdown/inline.js'
@@ -6,6 +7,7 @@ import type { FamilyTreeData, FamilyTreePerson } from '../lib/types.js'
 import { NODE_WIDTH } from '../lib/types.js'
 import { computeInitialTreeView } from '../lib/viewport.js'
 import { Crosshair, User } from 'lucide-svelte'
+import UiTooltip from '$lib/components/UiTooltip.svelte'
 
 interface Props {
   data: FamilyTreeData
@@ -40,10 +42,12 @@ let panStartX = 0
 let panStartY = 0
 const PAN_DRAG_THRESHOLD = 4
 let lineagePersonId = $state<string | null>(null)
-let initialFitDone = $state(false)
+let userAdjustedView = $state(false)
 
 const layout = $derived(layoutFamilyTree(data))
-const offsetX = $derived(layout.width / 2)
+const offsetX = $derived(
+  layout.nodes.length > 0 ? -Math.min(...layout.nodes.map((node) => node.x)) : layout.width / 2
+)
 const lineage = $derived(lineagePersonId ? getPaternalLineage(lineagePersonId, data) : null)
 
 function formatYears(person: FamilyTreePerson): string {
@@ -73,6 +77,7 @@ function onWheel(event: WheelEvent) {
   panX = cursorX - (cursorX - panX) * scaleRatio
   panY = cursorY - (cursorY - panY) * scaleRatio
   scale = nextScale
+  userAdjustedView = true
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -105,6 +110,7 @@ function onPointerMove(event: PointerEvent) {
 
   if (!dragging) return
 
+  userAdjustedView = true
   panX = panStartX + deltaX
   panY = panStartY + deltaY
 }
@@ -116,7 +122,9 @@ function onPointerUp(event: PointerEvent) {
 
   backgroundPanActive = false
   dragging = false
-  viewport?.releasePointerCapture(event.pointerId)
+  if (viewport?.hasPointerCapture(event.pointerId)) {
+    viewport.releasePointerCapture(event.pointerId)
+  }
 }
 
 function activateNode(person: FamilyTreePerson) {
@@ -135,14 +143,14 @@ function onNodeClick(event: MouseEvent, person: FamilyTreePerson) {
 function recenterView() {
   if (!viewport) return
 
-  const offset = layout.width / 2
   const { width, height } = viewport.getBoundingClientRect()
   if (width <= 0 || height <= 0) return
 
-  const view = computeInitialTreeView(layout, data.rootId, offset, width, height)
+  const view = computeInitialTreeView(layout, data.rootId, offsetX, width, height)
   scale = view.scale
   panX = view.panX
   panY = view.panY
+  userAdjustedView = false
 }
 
 function renderName(person: FamilyTreePerson): string {
@@ -162,28 +170,39 @@ $effect(() => {
   data.rootId
   if (!fitOnLoad) return
 
-  initialFitDone = false
+  userAdjustedView = false
 })
 
 $effect(() => {
-  if (!fitOnLoad || initialFitDone || !viewport) return
+  if (!fitOnLoad || !viewport) return
+  data.rootId
 
-  const offset = layout.width / 2
-  const { width, height } = viewport.getBoundingClientRect()
-  if (width <= 0 || height <= 0) return
+  const el = viewport
+  const applyFit = () => {
+    if (userAdjustedView) return
+    const { width, height } = el.getBoundingClientRect()
+    if (width <= 0 || height <= 0) return
 
-  const view = computeInitialTreeView(layout, data.rootId, offset, width, height)
-  scale = view.scale
-  panX = view.panX
-  panY = view.panY
-  initialFitDone = true
+    const view = computeInitialTreeView(layout, data.rootId, offsetX, width, height)
+    scale = view.scale
+    panX = view.panX
+    panY = view.panY
+  }
+
+  applyFit()
+
+  if (typeof ResizeObserver === 'undefined') return
+  const ro = new ResizeObserver(() => {
+    applyFit()
+  })
+  ro.observe(el)
+  return () => ro.disconnect()
 })
 </script>
 
 <div
   bind:this={viewport}
-  class="ft-viewport"
-  class:ft-viewport--dragging={dragging}
+  class={['ft-viewport', dragging && 'ft-viewport--dragging']}
   role="application"
   aria-label="Family tree canvas. Drag to pan, scroll to zoom. Click a person to highlight paternal lineage."
   onwheel={onWheel}
@@ -192,18 +211,24 @@ $effect(() => {
   onpointerup={onPointerUp}
   onpointercancel={onPointerUp}
 >
-  <button
-    type="button"
-    class="ft-viewport__recenter"
-    aria-label="Recenter tree"
-    title="Recenter tree"
-    onclick={(event) => {
-      event.stopPropagation()
-      recenterView()
-    }}
-  >
-    <Crosshair size={16} />
-  </button>
+  <Tooltip.Provider delayDuration={350} ignoreNonKeyboardFocus>
+    <UiTooltip label="Recenter tree" side="left">
+      {#snippet children({ props })}
+        <button
+          {...props}
+          type="button"
+          class="ft-viewport__recenter"
+          aria-label="Recenter tree"
+          onclick={(event) => {
+            event.stopPropagation()
+            recenterView()
+          }}
+        >
+          <Crosshair size={16} />
+        </button>
+      {/snippet}
+    </UiTooltip>
+  </Tooltip.Provider>
 
   <div
     class="ft-canvas"
@@ -216,26 +241,31 @@ $effect(() => {
           y1={edge.from.y}
           x2={edge.to.x + offsetX}
           y2={edge.to.y}
-          class="ft-edge ft-edge--{edge.kind}"
-          class:ft-edge--lineage={edge.kind === 'parent-child' &&
-            edge.childId != null &&
-            lineage?.childEdgeIds.has(edge.childId)}
+          class={[
+            `ft-edge ft-edge--${edge.kind}`,
+            edge.kind === 'parent-child' &&
+              edge.childId != null &&
+              lineage?.childEdgeIds.has(edge.childId) &&
+              'ft-edge--lineage'
+          ]}
         />
       {/each}
     </svg>
 
     <div class="ft-nodes">
       {#each layout.nodes as node (node.person.id)}
-        {@const years = formatYears(node.person)}
+        {const years = $derived(formatYears(node.person))}
         <div
           data-person-node
           data-person-id={node.person.id}
-          class="ft-node"
-          class:ft-node--selected={selectedId === node.person.id}
-          class:ft-node--editable={canEdit}
-          class:ft-node--has-parents={node.person.parentIds.length > 0}
-          class:ft-node--lineage={lineage?.personIds.has(node.person.id)}
-          class:ft-node--lineage-focus={lineagePersonId === node.person.id}
+          class={[
+            'ft-node',
+            selectedId === node.person.id && 'ft-node--selected',
+            canEdit && 'ft-node--editable',
+            node.person.parentIds.length > 0 && 'ft-node--has-parents',
+            lineage?.personIds.has(node.person.id) && 'ft-node--lineage',
+            lineagePersonId === node.person.id && 'ft-node--lineage-focus'
+          ]}
           style={`left: ${node.x + offsetX}px; top: ${node.y}px; width: ${NODE_WIDTH}px;`}
           role="button"
           tabindex={canEdit || node.person.parentIds.length > 0 ? 0 : -1}

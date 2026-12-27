@@ -2,7 +2,7 @@ export type WikiTheme = 'wiki-light' | 'wiki-dark'
 
 export const WIKI_THEME_COOKIE = 'wiki-theme'
 
-/** Surface colors used by critical CSS, DaisyUI tokens, and theme-color meta. */
+/** Surface colors used by critical CSS, theme tokens, and theme-color meta. */
 export const WIKI_THEME_SURFACES: Record<
   WikiTheme,
   { base100: string; base200: string; text: string; chrome: string; scheme: 'light' | 'dark' }

@@ -40,7 +40,9 @@ $effect(() => {
   </div>
 
   {#if showFeedback && form?.retentionUpdated}
-    <div class="alert alert-success mb-4 text-sm">
+    <div
+      class="rounded-lg border border-success/35 bg-success/10 px-3.5 py-2.5 mb-4 text-sm text-base-content"
+    >
       {#if form.revisionRetention == null}
         <p>Revision history is now unlimited.</p>
       {:else}
@@ -58,7 +60,16 @@ $effect(() => {
     <p class="text-error text-sm mb-4" role="alert">{form.retentionError}</p>
   {/if}
 
-  <form method="POST" action={formAction} use:enhance class="flex flex-wrap items-end gap-3">
+  <form
+    method="POST"
+    action={formAction}
+    {@attach enhance(() => {
+      return async ({ update }) => {
+        await update({ navigate: false })
+      }
+    })}
+    class="flex flex-wrap items-end gap-3"
+  >
     <label class="flex flex-col gap-1.5 text-sm">
       <span class="font-medium text-base-content/70">Keep last N revisions per page</span>
       <input

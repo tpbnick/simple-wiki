@@ -40,4 +40,24 @@ describe('validateFamilyTreeData', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.message).toContain('unsafe image URL')
   })
+
+  it('rejects parent cycles, ancestor-descendant spouses, prototype keys, and non-string fields', () => {
+    const cyclic = createEmptyTree('A')
+    const aId = cyclic.rootId
+    cyclic.people['b'] = { id: 'b', name: 'B', parentIds: [aId] }
+    cyclic.people[aId] = { ...cyclic.people[aId], parentIds: ['b'] }
+    expect(validateFamilyTreeData(cyclic).ok).toBe(false)
+
+    const proto = createEmptyTree('A')
+    proto.people[proto.rootId] = { ...proto.people[proto.rootId], parentIds: ['toString'] }
+    expect(validateFamilyTreeData(proto).ok).toBe(false)
+
+    const badImg = createEmptyTree('A')
+    ;(badImg.people[badImg.rootId] as unknown as Record<string, unknown>).imageUrl = 123
+    expect(validateFamilyTreeData(badImg).ok).toBe(false)
+
+    const badYear = createEmptyTree('A')
+    ;(badYear.people[badYear.rootId] as unknown as Record<string, unknown>).birthYear = 1950
+    expect(validateFamilyTreeData(badYear).ok).toBe(false)
+  })
 })

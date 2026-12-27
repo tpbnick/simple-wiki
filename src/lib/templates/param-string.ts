@@ -40,10 +40,11 @@ export function decodeTemplateParamValue(value: string): string {
   return result
 }
 
-/** Splits a template body on unescaped pipe characters. */
+/** Splits a template body on unescaped pipe characters outside `[[...]]` wiki links. */
 export function splitTemplateParamString(paramString: string): string[] {
   const parts: string[] = []
   let current = ''
+  let wikiLinkDepth = 0
 
   for (let index = 0; index < paramString.length; index++) {
     const char = paramString[index]
@@ -52,7 +53,21 @@ export function splitTemplateParamString(paramString: string): string[] {
       continue
     }
 
-    if (char === '|') {
+    if (char === '[' && paramString[index + 1] === '[') {
+      wikiLinkDepth += 1
+      current += '[['
+      index += 1
+      continue
+    }
+
+    if (char === ']' && paramString[index + 1] === ']' && wikiLinkDepth > 0) {
+      wikiLinkDepth -= 1
+      current += ']]'
+      index += 1
+      continue
+    }
+
+    if (char === '|' && wikiLinkDepth === 0) {
       if (current.trim()) parts.push(current.trim())
       current = ''
       continue

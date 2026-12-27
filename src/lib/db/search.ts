@@ -25,14 +25,17 @@ export function buildFtsQuery(query: string): string {
     .replace(/['"]/g, ' ')
     .replace(/\*/g, ' ')
     .split(/\s+/)
-    .map((token) => token.trim())
+    .map((token) =>
+      token
+        .trim()
+        .replace(/[^\p{L}\p{N}-]/gu, '')
+        .replace(/^-+|-+$/g, '')
+    )
     .filter((token) => token.length > 0 && !FTS_OPERATOR.test(token))
-    .map((token) => token.replace(/[^\p{L}\p{N}-]/gu, ''))
-    .filter((token) => token.length > 0)
 
   if (tokens.length === 0) return ''
 
-  return tokens.map((token) => `${token}*`).join(' ')
+  return tokens.map((token) => (token.includes('-') ? `"${token}"*` : `${token}*`)).join(' ')
 }
 
 /** Searches pages using the FTS index. */

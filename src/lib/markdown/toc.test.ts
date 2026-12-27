@@ -65,4 +65,13 @@ describe('extractToc', () => {
     expect(tocIds).toEqual(htmlIds)
     expect(tocIds).toEqual(['see-other-page-label'])
   })
+
+  it('preserves Unicode heading ids through sanitization', () => {
+    const markdown = ['## Café', '## Übersicht', '## 日本語'].join('\n\n')
+    const tocIds = extractToc(markdown).map((entry) => entry.id)
+    const htmlIds = headingIdsFromHtml(markdown)
+
+    expect(tocIds).toEqual(htmlIds)
+    expect(tocIds).toEqual(['café', 'übersicht', '日本語'])
+  })
 })

@@ -26,9 +26,9 @@ export function resolveReadingPrefs(cookies: CookieReader): ReadingPrefs {
   const readingWidth = readingWidthFromCookies(cookies.get(READING_PREF_COOKIES.width))
 
   return {
-    fontId,
+    fontId: font.id,
     fontStack: font.stack,
-    sizeId,
+    sizeId: size.id,
     fontSize: size.value,
     readingWidth
   }

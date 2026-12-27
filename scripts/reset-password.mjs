@@ -5,17 +5,37 @@
  *   node scripts/reset-password.mjs --list
  *   node scripts/reset-password.mjs admin
  *   node scripts/reset-password.mjs admin 'new-password-here'
+ *
+ * In Docker, run as the container runtime user so SQLite WAL files keep matching ownership:
+ *   docker exec -u wiki simple-wiki node scripts/reset-password.mjs admin
  */
 import { createRequire } from 'node:module'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, scryptSync } from 'node:crypto'
+import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const require = createRequire(import.meta.url)
-const bcrypt = require('bcryptjs')
 const Database = require('better-sqlite3')
 
-const BCRYPT_ROUNDS = 12
+const SCRYPT_N = 16_384
+const SCRYPT_R = 8
+const SCRYPT_P = 1
+const SCRYPT_KEYLEN = 64
+const SCRYPT_SALT_BYTES = 16
+const SCRYPT_MAXMEM = 64 * 1024 * 1024
 const MIN_PASSWORD_LENGTH = 8
+const MAX_PASSWORD_BYTES = 1024
+
+function hashPassword(password) {
+  const salt = randomBytes(SCRYPT_SALT_BYTES)
+  const derived = scryptSync(password, salt, SCRYPT_KEYLEN, {
+    N: SCRYPT_N,
+    r: SCRYPT_R,
+    p: SCRYPT_P,
+    maxmem: SCRYPT_MAXMEM
+  })
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('base64url')}$${derived.toString('base64url')}`
+}
 
 function usage() {
   console.error(`Usage:
@@ -23,7 +43,8 @@ function usage() {
   node scripts/reset-password.mjs <username> [password]
 
 If password is omitted, a random one is generated and printed.
-Uses DATABASE_PATH (default: ./wiki.db; Docker image sets /data/wiki.db).`)
+Uses DATABASE_PATH (default: ./wiki.db; Docker image sets /data/wiki.db).
+In Docker, pass -u wiki so SQLite WAL files remain writable by the server.`)
 }
 
 function resolveDatabasePath() {
@@ -68,54 +89,87 @@ function resetPassword(db, username, password) {
   const user = db.prepare('SELECT id FROM users WHERE username = ?').get(username)
   if (!user) {
     console.error(`User not found: ${username}`)
-    process.exit(1)
+    return false
   }
 
-  const hash = bcrypt.hashSync(password, BCRYPT_ROUNDS)
-  db.prepare('UPDATE users SET password_hash = ?, must_change_pw = 1 WHERE id = ?').run(
-    hash,
-    user.id
-  )
-  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id)
+  const hash = hashPassword(password)
+  db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash = ?, must_change_pw = 1 WHERE id = ?').run(
+      hash,
+      user.id
+    )
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id)
+  })()
+  return true
 }
 
-const args = process.argv.slice(2)
+function main() {
+  const args = process.argv.slice(2)
 
-if (args.length === 0 || args.includes('-h') || args.includes('--help')) {
-  usage()
-  process.exit(args.length === 0 ? 1 : 0)
-}
-
-const dbPath = resolveDatabasePath()
-let db
-
-try {
-  db = new Database(dbPath)
-} catch (error) {
-  console.error(`Could not open database at ${dbPath}`)
-  console.error(error instanceof Error ? error.message : error)
-  process.exit(1)
-}
-
-try {
-  if (args[0] === '--list' || args[0] === '-l') {
-    listUsers(db)
-    process.exit(0)
+  if (args.length === 0 || args.includes('-h') || args.includes('--help')) {
+    usage()
+    process.exitCode = args.length === 0 ? 1 : 0
+    return
   }
 
-  const username = args[0]
-  const password = args[1] ?? generatePassword(16)
+  const dbPath = resolveDatabasePath()
 
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    console.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
-    process.exit(1)
+  if (typeof process.getuid === 'function' && process.getuid() === 0) {
+    try {
+      const dbStat = statSync(dbPath)
+      if (dbStat.uid !== 0) {
+        console.warn(
+          '[reset-password] Warning: running as root on a non-root database file. ' +
+            'Prefer `docker exec -u wiki ...` to avoid root-owned WAL/SHM files.'
+        )
+      }
+    } catch {
+      // Handled when opening the database below.
+    }
   }
 
-  resetPassword(db, username, password)
+  let db
+  try {
+    db = new Database(dbPath, { fileMustExist: true })
+  } catch (error) {
+    console.error(`Could not open database at ${dbPath}`)
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode = 1
+    return
+  }
 
-  console.log(`Password reset for: ${username}`)
-  console.log(`Temporary password: ${password}`)
-  console.log('Existing sessions were revoked. User must change password on next login.')
-} finally {
-  db.close()
+  try {
+    if (args[0] === '--list' || args[0] === '-l') {
+      listUsers(db)
+      return
+    }
+
+    const username = args[0]
+    const password = args[1] ?? generatePassword(16)
+
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      console.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+      process.exitCode = 1
+      return
+    }
+
+    if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+      console.error(`Password must be ${MAX_PASSWORD_BYTES} bytes or fewer.`)
+      process.exitCode = 1
+      return
+    }
+
+    if (!resetPassword(db, username, password)) {
+      process.exitCode = 1
+      return
+    }
+
+    console.log(`Password reset for: ${username}`)
+    console.log(`Temporary password: ${password}`)
+    console.log('Existing sessions were revoked. User must change password on next login.')
+  } finally {
+    db.close()
+  }
 }
+
+main()

@@ -1,7 +1,9 @@
 <script lang="ts">
+import { Popover } from 'bits-ui'
 import { ChevronDown, GitBranch } from 'lucide-svelte'
 import { createFamilyTree } from '../lib/create-tree-client.js'
 import type { EditorToolbarPanelProps } from '$lib/extensions/editor-panels.js'
+import UiTooltip from '$lib/components/UiTooltip.svelte'
 
 let {
   tool,
@@ -36,11 +38,6 @@ const trees = $derived.by(() => {
 function closeMenu() {
   error = ''
   onOpenChange(false)
-}
-
-function toggleMenu() {
-  if (open) closeMenu()
-  else onOpenChange(true)
 }
 
 function insertEmbed(slug: string) {
@@ -78,54 +75,64 @@ async function createAndInsert() {
 }
 </script>
 
-<svelte:window
-  onclick={(event) => {
-    const target = event.target as HTMLElement | null
-    if (open && !target?.closest('.family-tree-toolbar-wrap')) closeMenu()
+<Popover.Root
+  {open}
+  onOpenChange={(next) => {
+    if (!next) error = ''
+    onOpenChange(next)
   }}
-/>
+>
+  <UiTooltip label={tool.description ?? tool.label} disabled={open}>
+    {#snippet children({ props: tooltipProps })}
+      <Popover.Trigger
+        {...tooltipProps}
+        aria-label={tool.label}
+        class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-base-content/80
+               hover:bg-base-300/75 hover:text-base-content active:bg-base-300 transition-colors
+               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <GitBranch size={16} />
+        <span class="hidden sm:inline">{tool.label}</span>
+        <ChevronDown size={13} class="opacity-60 transition-transform {open ? 'rotate-180' : ''}" />
+      </Popover.Trigger>
+    {/snippet}
+  </UiTooltip>
 
-<div class="family-tree-toolbar-wrap relative">
-  <button
-    type="button"
-    title={tool.description ?? tool.label}
-    aria-label={tool.label}
-    aria-expanded={open}
-    class="btn btn-ghost btn-xs gap-1"
-    onclick={toggleMenu}
-  >
-    <GitBranch size={14} />
-    <span class="hidden sm:inline text-xs">{tool.label}</span>
-    <ChevronDown size={12} class="opacity-60 transition-transform {open ? 'rotate-180' : ''}" />
-  </button>
-
-  {#if open}
-    <div class="infobox-toolbar-menu family-tree-toolbar-menu" role="menu">
+  <Popover.Portal>
+    <Popover.Content
+      align="start"
+      sideOffset={4}
+      collisionPadding={12}
+      class="z-[90] w-60 rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-xl focus:outline-none"
+    >
       {#if trees.length > 0}
         <p
-          class="px-3 pt-1 pb-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-base-content/40"
+          class="px-2.5 pt-1 pb-1 text-[0.65rem] font-bold uppercase tracking-wider text-base-content/40"
         >
           Insert existing
         </p>
-        {#each trees as tree}
-          <button
-            type="button"
-            role="menuitem"
-            onmousedown={(e) => e.preventDefault()}
-            onclick={() => insertEmbed(tree.slug)}
-          >
-            {tree.title}
-          </button>
-        {/each}
-        <div class="border-t border-base-300 my-1"></div>
+        <div class="max-h-40 overflow-y-auto space-y-0.5">
+          {#each trees as tree (tree.slug)}
+            <button
+              type="button"
+              onmousedown={(e) => e.preventDefault()}
+              onclick={() => insertEmbed(tree.slug)}
+              class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-xs text-base-content/80
+                     hover:bg-base-200 hover:text-base-content transition-colors"
+            >
+              <span class="truncate">{tree.title}</span>
+            </button>
+          {/each}
+        </div>
+        <div class="border-t border-base-200 my-1.5"></div>
       {/if}
       <p
-        class="px-3 pt-1 pb-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-base-content/40"
+        class="px-2.5 pt-0.5 pb-1 text-[0.65rem] font-bold uppercase tracking-wider text-base-content/40"
       >
         Create new
       </p>
       <form
-        class="family-tree-toolbar-form"
+        class="flex flex-col gap-2 px-1.5 pb-1.5"
         onsubmit={(event) => {
           event.preventDefault()
           void createAndInsert()
@@ -138,26 +145,31 @@ async function createAndInsert() {
           type="text"
           bind:value={newTitle}
           placeholder="Tree name"
-          class="input input-bordered input-xs w-full"
+          class="h-8 px-2.5 rounded-lg border border-base-300 bg-base-200/60 text-xs text-base-content
+                 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 w-full"
         />
         <button
           type="submit"
-          class="btn btn-primary btn-xs w-full"
+          class="h-7 rounded-lg bg-primary text-primary-content text-xs font-medium
+                 hover:bg-primary/90 transition-colors disabled:opacity-50 w-full"
           disabled={creating || !newTitle.trim()}
         >
           {creating ? 'Creating…' : 'Create & insert'}
         </button>
       </form>
       {#if error}
-        <p class="px-3 pb-2 text-xs text-error">{error}</p>
+        <p class="px-2.5 pb-1.5 text-xs text-error">{error}</p>
       {/if}
-      <a
-        href="/family-tree"
-        class="block px-3 py-2 text-xs text-base-content/60 hover:text-base-content hover:bg-base-200"
-        onclick={closeMenu}
-      >
-        Manage all trees →
-      </a>
-    </div>
-  {/if}
-</div>
+      <div class="border-t border-base-200 pt-1 mt-0.5">
+        <a
+          href="/family-tree"
+          class="block rounded-lg px-2.5 py-1.5 text-xs text-base-content/60
+                 hover:text-base-content hover:bg-base-200 transition-colors"
+          onclick={closeMenu}
+        >
+          Manage all trees →
+        </a>
+      </div>
+    </Popover.Content>
+  </Popover.Portal>
+</Popover.Root>

@@ -46,9 +46,11 @@ $effect(() => {
           <h1 class="text-2xl font-bold text-base-content tracking-tight">Recent Changes</h1>
           <p class="text-sm text-base-content/50">
             {#if revisionRetention != null}
-              Last {changeCount} edits · keeping {revisionRetention} revisions per page
+              Last {changeCount}
+              {changeCount === 1 ? 'edit' : 'edits'} · keeping {revisionRetention}
+              {revisionRetention === 1 ? 'revision' : 'revisions'} per page
             {:else}
-              Last {changeCount} recorded edits
+              Last {changeCount} recorded {changeCount === 1 ? 'edit' : 'edits'}
             {/if}
           </p>
         </div>
@@ -56,9 +58,11 @@ $effect(() => {
     {:else}
       <p class="text-sm text-base-content/60">
         {#if revisionRetention != null}
-          Last {changeCount} edits · keeping {revisionRetention} revisions per page
+          Last {changeCount}
+          {changeCount === 1 ? 'edit' : 'edits'} · keeping {revisionRetention}
+          {revisionRetention === 1 ? 'revision' : 'revisions'} per page
         {:else}
-          Last {changeCount} recorded edits
+          Last {changeCount} recorded {changeCount === 1 ? 'edit' : 'edits'}
         {/if}
       </p>
     {/if}

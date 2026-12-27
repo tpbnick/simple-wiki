@@ -6,11 +6,12 @@ import rehypeSlug from 'rehype-slug'
 import rehypeStringify from 'rehype-stringify'
 import rehypeSanitize from 'rehype-sanitize'
 import rehypeRaw from 'rehype-raw'
-import rehypeShiki from '@shikijs/rehype'
 import GithubSlugger from 'github-slugger'
 import { visit } from 'unist-util-visit'
 import { toString } from 'mdast-util-to-string'
 import type { Heading, Root } from 'mdast'
+import type { Element, Root as HastRoot } from 'hast'
+import { rehypeWikiShiki } from './shiki.js'
 import { remarkWikiLinks, type WikiLinkOptions } from './plugins/wiki-links.js'
 import { remarkTemplates, type TemplateResolver } from './plugins/templates.js'
 import { wikiSanitizeSchema } from './sanitize-schema.js'
@@ -43,6 +44,30 @@ function getTocProcessor(): ReturnType<typeof buildTocProcessor> {
   return tocProcessor!
 }
 
+/** Normalizes Shiki's raw HTML `class`/`tabindex` properties to HAST `className`/`tabIndex`. */
+function rehypeNormalizeShikiProperties() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (node: Element) => {
+      const props = node.properties
+      if (!props) return
+      if (typeof props.class === 'string') {
+        const classes = props.class.split(/\s+/).filter(Boolean)
+        props.className = Array.isArray(props.className)
+          ? [...props.className, ...classes]
+          : classes
+        delete props.class
+      }
+      if (
+        (typeof props.tabindex === 'string' || typeof props.tabindex === 'number') &&
+        props.tabIndex === undefined
+      ) {
+        props.tabIndex = props.tabindex
+        delete props.tabindex
+      }
+    })
+  }
+}
+
 function buildProcessor(includeSyntaxHighlighting: boolean) {
   const pipeline = unified()
     .use(remarkParse)
@@ -54,11 +79,7 @@ function buildProcessor(includeSyntaxHighlighting: boolean) {
     .use(rehypeSlug)
 
   if (includeSyntaxHighlighting) {
-    pipeline.use(rehypeShiki, {
-      themes: { light: 'github-light', dark: 'github-dark' },
-      cssVariablePrefix: '--shiki-',
-      defaultColor: false
-    })
+    pipeline.use(rehypeWikiShiki).use(rehypeNormalizeShikiProperties)
   }
 
   return pipeline

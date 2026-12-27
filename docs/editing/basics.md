@@ -3,7 +3,7 @@
 <div class="screenshot" markdown>
 
 ![Split markdown editor](../assets/screenshots/editor.png)
-_The editor with markdown source, live preview, toolbar, and infobox panel._
+_<strong>1.</strong> Namespace selector & preview toggle · <strong>2.</strong> Toolbar (formatting, infoboxes, image boxes, family trees, uploads) · <strong>3.</strong> Live client-side preview with syntax highlighting & infoboxes · <strong>4.</strong> Edit summary & Save bar._
 
 </div>
 
@@ -16,21 +16,24 @@ _The editor with markdown source, live preview, toolbar, and infobox panel._
 | Search              | **Create "[query]"** when search finds nothing (signed in)     |
 | Admin               | **Admin → Pages → New page**                                   |
 
+!!! tip "Organizing into folders"
+Use `/` in a page title — such as `Homelab / Docker` — to group related pages under collapsible folders on `/pages`.
+
 ## The editor
 
 You'll see a split view:
 
 - **Left** — markdown source
-- **Right** — live preview (updates as you type, no server round-trip)
+- **Right** — live client-side preview with syntax highlighting (updates as you type, no server round-trip)
 
-Toggle preview with the button in the toolbar. On desktop, preview starts open. Your preference is remembered in the browser.
+Toggle preview with the **Hide preview / Preview** button in the top-right. On desktop, preview starts open and your preference is remembered in the browser.
 
 ### Fields
 
 | Field            | Purpose                                                        |
 | ---------------- | -------------------------------------------------------------- |
 | **Title**        | The name shown at the top of the page                          |
-| **Namespace**    | `article` (normal), `template`, or `help`                      |
+| **Namespace**    | `Article` (normal), `Template`, or `Help`                      |
 | **Edit summary** | Short note about what you changed (optional, shows in history) |
 | **Content**      | The markdown body                                              |
 
@@ -40,13 +43,18 @@ New pages get an address like `/wiki/my-page` based on the title you enter.
 
 Quick inserts for formatting, wiki links, references, callouts, infoboxes, image boxes, uploads, and family trees (when the extension is enabled).
 
-### Tab key
+### Keyboard shortcuts
 
-Press ++Tab++ in the markdown pane to indent. ++Shift+Tab++ outdents.
+| Shortcut                | Action                                      |
+| ----------------------- | ------------------------------------------- |
+| ++cmd+s++ / ++ctrl+s++  | Save changes                                |
+| ++cmd+b++ / ++ctrl+b++  | Bold selection                              |
+| ++cmd+i++ / ++ctrl+i++  | Italic selection                            |
+| ++tab++ / ++shift+tab++ | Indent / outdent lines in the markdown pane |
 
 ### Saving and canceling
 
-**Save** publishes your changes and adds a revision to history.
+**Save changes** publishes your changes and adds a revision to history.
 
 **Cancel** returns to the article without saving.
 
@@ -61,17 +69,17 @@ If someone else saved while you were editing, the editor shows a conflict banner
 
 ## Editing an existing page
 
-Open the article and click **Edit** (signed in). The editor loads the current title and content.
+Open the article and click **Edit** (or press ++e++ while signed in). The editor loads the current title and content.
 
 ## Namespaces
 
 | Namespace  | Use                                                     |
 | ---------- | ------------------------------------------------------- |
-| `article`  | Normal wiki pages — searchable, listed on `/pages`      |
-| `template` | Reusable `{{TemplateName}}` blocks                      |
-| `help`     | Help content (the built-in `/wiki/help` page uses this) |
+| `Article`  | Normal wiki pages — searchable, listed on `/pages`      |
+| `Template` | Reusable `{{TemplateName}}` blocks                      |
+| `Help`     | Help content (the built-in `/wiki/help` page uses this) |
 
-Most pages should be `article`.
+Most pages should be `Article`.
 
 ## Next steps
 

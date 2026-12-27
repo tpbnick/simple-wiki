@@ -1,10 +1,9 @@
-import { isInsideCode } from '$lib/templates/infobox-editor.js'
+import { computeFencedLineFlags, isInsideCode } from '$lib/templates/infobox-editor.js'
 
 const ANON_MARKER_RE = /\[\^](?!:)/g
 const ANON_DEF_RE = /^[\t ]*\[\^\]:\s?(.*)$/
-const NAMED_INLINE_RE = /\[\^([^\]:]+)\](?!:)/g
+const NAMED_INLINE_RE = /\[\^([^\]:]+)\]/g
 const NAMED_DEF_RE = /^[\t ]*\[\^([^\]]+)\]:\s?(.*)$/
-const LEGACY_INLINE_DEF_RE = /^(.+?)\[\^([^\]:]+)\]:\s*(.+)$/
 
 function trimDefinition(text: string): string {
   return text.trim()
@@ -14,7 +13,7 @@ function toGfmId(index: number): string {
   return `wiki-ref-${index}`
 }
 
-/** Parses the description inside [^: ...], supporting wiki links and markdown links. */
+/** Parses the description inside [^: ...], supporting wiki links, markdown links with balanced parens, and nested brackets. */
 function readInlineReferenceDescription(
   content: string,
   start: number
@@ -24,6 +23,7 @@ function readInlineReferenceDescription(
   let i = start + 3
   while (content[i] === ' ') i += 1
   const descriptionStart = i
+  let bracketDepth = 0
 
   while (i < content.length) {
     if (content.startsWith('[[', i)) {
@@ -35,16 +35,29 @@ function readInlineReferenceDescription(
 
     if (content[i] === '[') {
       const closeBracket = content.indexOf(']', i + 1)
-      if (closeBracket === -1) return null
-      if (content[closeBracket + 1] === '(') {
-        const closeParen = content.indexOf(')', closeBracket + 2)
-        if (closeParen === -1) return null
-        i = closeParen + 1
+      if (closeBracket !== -1 && content[closeBracket + 1] === '(') {
+        let parenDepth = 1
+        let j = closeBracket + 2
+        while (j < content.length && parenDepth > 0) {
+          if (content[j] === '(') parenDepth += 1
+          else if (content[j] === ')') parenDepth -= 1
+          j += 1
+        }
+        if (parenDepth !== 0) return null
+        i = j
         continue
       }
+      bracketDepth += 1
+      i += 1
+      continue
     }
 
     if (content[i] === ']') {
+      if (bracketDepth > 0) {
+        bracketDepth -= 1
+        i += 1
+        continue
+      }
       return {
         end: i + 1,
         description: trimDefinition(content.slice(descriptionStart, i))
@@ -115,7 +128,7 @@ function extractInlineDescriptionRefs(content: string): {
   return replaceInlineDescriptionRefs(content)
 }
 
-/** Block definitions and legacy inline prose definitions. */
+/** Block definitions in O(N) using precomputed fenced-code line flags. */
 function extractBlockDefinitions(content: string): {
   body: string
   anonymous: string[]
@@ -124,14 +137,13 @@ function extractBlockDefinitions(content: string): {
   const anonymous: string[] = []
   const named = new Map<string, string>()
   const bodyLines: string[] = []
-  let offset = 0
+  const lines = content.split('\n')
+  const fencedLines = computeFencedLineFlags(lines)
 
-  for (const line of content.split('\n')) {
-    const lineStart = offset
-    const lineEnd = offset + line.length
-    offset = lineEnd + 1
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
 
-    if (isInsideCode(content, lineStart, lineEnd)) {
+    if (fencedLines[i]) {
       bodyLines.push(line)
       continue
     }
@@ -145,13 +157,6 @@ function extractBlockDefinitions(content: string): {
     const namedMatch = line.match(NAMED_DEF_RE)
     if (namedMatch) {
       named.set(namedMatch[1], trimDefinition(namedMatch[2]))
-      continue
-    }
-
-    const legacyInline = line.match(LEGACY_INLINE_DEF_RE)
-    if (legacyInline && !/^\s*\[\^/.test(line)) {
-      named.set(legacyInline[2], trimDefinition(legacyInline[3]))
-      bodyLines.push(`${legacyInline[1]}[^${legacyInline[2]}]`)
       continue
     }
 
@@ -177,16 +182,14 @@ function pairAnonymousMarkers(
     const end = start + match[0].length
 
     result += body.slice(cursor, start)
-    if (isInsideCode(body, start, end)) {
+    if (isInsideCode(body, start, end) || definitionIndex >= anonymousDefinitions.length) {
       result += match[0]
     } else {
       index += 1
       const id = toGfmId(index)
       const description = anonymousDefinitions[definitionIndex]
-      if (description !== undefined) {
-        definitions.set(id, description)
-        definitionIndex += 1
-      }
+      definitions.set(id, description)
+      definitionIndex += 1
       result += `[^${id}]`
     }
     cursor = end
@@ -210,9 +213,7 @@ function appendMissingNamedMarkers(body: string, namedDefinitions: Map<string, s
   const trimmed = body.trimEnd()
   if (!trimmed) return markers
 
-  const lines = trimmed.split('\n')
-  lines[lines.length - 1] = `${lines[lines.length - 1]}${markers}`
-  return lines.join('\n')
+  return `${trimmed}\n\n${markers}`
 }
 
 /**

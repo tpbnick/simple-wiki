@@ -1,9 +1,10 @@
 <script lang="ts">
+import { Accordion } from 'bits-ui'
 import { tick } from 'svelte'
 import { enhance } from '$app/forms'
 import ConfirmDialog from '$lib/components/ConfirmDialog.svelte'
 import RevisionDiffView from '$lib/components/RevisionDiffView.svelte'
-import { History, Clock, ArrowLeft, RotateCcw } from 'lucide-svelte'
+import { History, Clock, ArrowLeft, RotateCcw, ChevronDown } from 'lucide-svelte'
 import type { PageData } from './$types'
 import { formatDateTime, formatTimeAgo, toDatetimeAttr } from '$lib/format.js'
 import {
@@ -29,7 +30,7 @@ function getRevisionTitleChange(index: number): { from: string; to: string } | n
   return from !== to ? { from, to } : null
 }
 
-let expanded = $state<number | null>(null)
+let expanded = $state<string>('')
 
 let restoreTarget = $state<{
   revisionId: number
@@ -41,8 +42,9 @@ let restoreCancelBtn = $state<HTMLButtonElement | null>(null)
 let restoreDialogTrigger: HTMLElement | null = null
 let expectedUpdatedAt = $state('')
 
-$effect(() => {
-  expectedUpdatedAt = data.page.updated_at
+$effect.pre(() => {
+  const formPayload = form as { expectedUpdatedAt?: string } | null
+  expectedUpdatedAt = formPayload?.expectedUpdatedAt || data.page.updated_at
 })
 
 function openRestoreModal(revisionId: number, revisionNumber: number, summary: string) {
@@ -61,7 +63,7 @@ function closeRestoreModal() {
   <title>History: {data.page.title} — Wiki</title>
 </svelte:head>
 
-<div class="px-6 py-8 lg:px-10 max-w-3xl">
+<div class="mx-auto px-6 py-8 lg:px-10 max-w-3xl">
   <a
     href="/wiki/{data.page.slug}"
     class="inline-flex items-center gap-1.5 text-sm text-base-content/50 hover:text-primary transition-colors mb-6"
@@ -98,46 +100,54 @@ function closeRestoreModal() {
       </p>
     </div>
   {:else}
-    <div class="space-y-2">
-      {#each data.revisions as rev, i}
-        <div class="wiki-card overflow-hidden">
-          <button
-            type="button"
-            class="w-full flex items-start justify-between p-4 text-left gap-3"
-            aria-expanded={expanded === rev.id}
-            onclick={() => (expanded = expanded === rev.id ? null : rev.id)}
-          >
-            <div class="flex items-start gap-3 min-w-0">
-              <div
-                class="w-7 h-7 rounded-full bg-base-200 flex items-center justify-center shrink-0 mt-0.5"
+    <Accordion.Root type="single" bind:value={expanded} class="space-y-2">
+      {#each data.revisions as rev, i (rev.id)}
+        {const itemValue = $derived(String(rev.id))}
+        <Accordion.Item value={itemValue} class="wiki-card overflow-hidden">
+          <Accordion.Header level={3}>
+            <Accordion.Trigger
+              class="group w-full flex items-start justify-between p-4 text-left gap-3
+                     hover:bg-base-200/40 transition-colors focus-visible:outline-none
+                     focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/35"
+            >
+              <div class="flex items-start gap-3 min-w-0">
+                <div
+                  class="w-7 h-7 rounded-full bg-base-200 flex items-center justify-center shrink-0 mt-0.5"
+                >
+                  <RotateCcw size={12} class="text-base-content/40" />
+                </div>
+                <div class="min-w-0">
+                  <p class="font-medium text-sm text-base-content">
+                    {rev.summary || 'No summary'}
+                  </p>
+                  <p class="text-xs text-base-content/40 flex items-center gap-1 mt-0.5">
+                    <Clock size={10} />
+                    <time
+                      datetime={toDatetimeAttr(rev.created_at)}
+                      title={formatDateTime(rev.created_at)}
+                    >
+                      {formatTimeAgo(rev.created_at)}
+                    </time>
+                    <span class="text-base-content/20 mx-1">·</span>
+                    {formatDateTime(rev.created_at)}
+                  </p>
+                </div>
+              </div>
+              <span
+                class="inline-flex items-center gap-1.5 text-xs text-base-content/35 shrink-0 mt-1"
               >
-                <RotateCcw size={12} class="text-base-content/40" />
-              </div>
-              <div class="min-w-0">
-                <p class="font-medium text-sm text-base-content">
-                  {rev.summary || 'No summary'}
-                </p>
-                <p class="text-xs text-base-content/40 flex items-center gap-1 mt-0.5">
-                  <Clock size={10} />
-                  <time
-                    datetime={toDatetimeAttr(rev.created_at)}
-                    title={formatDateTime(rev.created_at)}
-                  >
-                    {formatTimeAgo(rev.created_at)}
-                  </time>
-                  <span class="text-base-content/20 mx-1">·</span>
-                  {formatDateTime(rev.created_at)}
-                </p>
-              </div>
-            </div>
-            <span class="text-xs text-base-content/30 shrink-0 mt-1">
-              #{data.revisions.length - i}
-            </span>
-          </button>
+                <span>#{data.revisions.length - i}</span>
+                <ChevronDown
+                  size={14}
+                  class="transition-transform duration-200 group-data-[state=open]:rotate-180"
+                />
+              </span>
+            </Accordion.Trigger>
+          </Accordion.Header>
 
-          {#if expanded === rev.id}
-            {@const diff = getRevisionDiff(i)}
-            {@const titleChange = getRevisionTitleChange(i)}
+          <Accordion.Content>
+            {const diff = $derived(getRevisionDiff(i))}
+            {const titleChange = $derived(getRevisionTitleChange(i))}
             <div class="border-t border-base-200 px-4 py-3 space-y-3">
               <p class="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-base-content/40">
                 Changes in this edit
@@ -178,10 +188,10 @@ function closeRestoreModal() {
                 </button>
               {/if}
             </div>
-          {/if}
-        </div>
+          </Accordion.Content>
+        </Accordion.Item>
       {/each}
-    </div>
+    </Accordion.Root>
   {/if}
 </div>
 
@@ -200,9 +210,9 @@ function closeRestoreModal() {
       the current page?
     </p>
     <p class="text-sm text-base-content/60 leading-relaxed mt-3">
-      This restores the page to how it looked <strong class="font-medium text-base-content/75"
-        >after</strong
-      >
+      This restores the page to how it looked <strong class="font-medium text-base-content/75">
+        after
+      </strong>
       this edit — the result of the changes shown above, not the version before them.
     </p>
     {#if restoreTarget.summary}
@@ -215,15 +225,19 @@ function closeRestoreModal() {
     <form
       method="POST"
       action="?/restore"
-      use:enhance={() => {
+      {@attach enhance(() => {
         return async ({ update }) => {
+          await update({ navigate: false })
           closeRestoreModal()
-          await update()
         }
-      }}
+      })}
     >
       <input type="hidden" name="revisionId" value={restoreTarget?.revisionId ?? ''} />
-      <input type="hidden" name="expectedUpdatedAt" value={expectedUpdatedAt} />
+      <input
+        type="hidden"
+        name="expectedUpdatedAt"
+        value={expectedUpdatedAt || data.page.updated_at}
+      />
       <input
         type="hidden"
         name="summary"

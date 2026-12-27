@@ -36,8 +36,8 @@ After a successful login, you return to the page you were on. If you clicked som
 
 - At least **8 characters**
 - Every new account must **change its password** on first login
-- After that, any signed-in user can change their password at `/admin/change-password`
-- Admins also have a **Password** link in the admin dashboard header
+- After that, any signed-in user can change their password at `/admin/change-password` (or via ++cmd+k++ / ++ctrl+k++ → **Change password**)
+- Admins also have **Password** in the admin header and **Change password** / **Reset password** in **Admin → Users**
 
 On first login, set your new password before doing anything else on the wiki.
 
@@ -47,14 +47,15 @@ Click **Sign out** in the header.
 
 ## Who needs an account?
 
-| Task                             | Account required? |
-| -------------------------------- | ----------------- |
-| Read pages (public wiki)         | No                |
-| Search                           | No                |
-| Create or edit pages             | Yes               |
-| Upload files                     | Yes               |
-| View history / restore revisions | Yes               |
-| Admin dashboard                  | Yes (admin role)  |
+| Task                       | Account required? |
+| -------------------------- | ----------------- |
+| Read pages (public wiki)   | No                |
+| Search                     | No                |
+| Create or edit pages       | Yes               |
+| Upload files               | Yes               |
+| View history (public wiki) | No                |
+| Restore revisions          | Yes               |
+| Admin dashboard            | Yes (admin role)  |
 
 ## Too many login attempts
 

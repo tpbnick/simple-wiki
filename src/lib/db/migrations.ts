@@ -80,11 +80,13 @@ const CORE_MIGRATIONS: Migration[] = [
         END;
 
         CREATE TRIGGER IF NOT EXISTS pages_fts_ad AFTER DELETE ON pages BEGIN
-          INSERT INTO pages_fts(pages_fts, rowid) VALUES ('delete', old.id);
+          INSERT INTO pages_fts(pages_fts, rowid, title, content)
+          VALUES ('delete', old.id, old.title, old.content);
         END;
 
         CREATE TRIGGER IF NOT EXISTS pages_fts_au AFTER UPDATE OF title, content ON pages BEGIN
-          INSERT INTO pages_fts(pages_fts, rowid) VALUES ('delete', old.id);
+          INSERT INTO pages_fts(pages_fts, rowid, title, content)
+          VALUES ('delete', old.id, old.title, old.content);
           INSERT INTO pages_fts(rowid, title, content) VALUES (new.id, new.title, new.content);
         END;
       `)
@@ -137,6 +139,28 @@ const CORE_MIGRATIONS: Migration[] = [
         END;
       `)
     }
+  },
+  {
+    id: '011_fix_pages_fts_triggers',
+    up(db) {
+      db.exec(`
+        DROP TRIGGER IF EXISTS pages_fts_ad;
+        DROP TRIGGER IF EXISTS pages_fts_au;
+
+        CREATE TRIGGER pages_fts_ad AFTER DELETE ON pages BEGIN
+          INSERT INTO pages_fts(pages_fts, rowid, title, content)
+          VALUES ('delete', old.id, old.title, old.content);
+        END;
+
+        CREATE TRIGGER pages_fts_au AFTER UPDATE OF title, content ON pages BEGIN
+          INSERT INTO pages_fts(pages_fts, rowid, title, content)
+          VALUES ('delete', old.id, old.title, old.content);
+          INSERT INTO pages_fts(rowid, title, content)
+          VALUES (new.id, new.title, new.content);
+        END;
+      `)
+      rebuildPagesFts(db)
+    }
   }
 ]
 
@@ -146,8 +170,7 @@ function isMigrationApplied(db: Database, id: string): boolean {
 
 function isMigrationKeyApplied(db: Database, key: string): boolean {
   const row = db.prepare('SELECT value FROM app_meta WHERE key = ? LIMIT 1').get(key) as
-    | { value: string }
-    | undefined
+    { value: string } | undefined
   return row?.value === '1'
 }
 
@@ -165,19 +188,29 @@ function markMigrationKeyApplied(db: Database, key: string): void {
 export function runCoreMigrations(db: Database): void {
   for (const migration of CORE_MIGRATIONS) {
     if (isMigrationApplied(db, migration.id)) continue
-    migration.up(db)
-    markMigrationApplied(db, migration.id)
+    db.transaction(() => {
+      migration.up(db)
+      markMigrationApplied(db, migration.id)
+    })()
   }
 }
 
 /** Runs pending extension SQL migrations tracked in app_meta. */
 export function runExtensionMigrations(db: Database, extensions: WikiExtension[]): void {
   for (const extension of extensions) {
+    const extensionKey = extension.id ?? extension.name
     for (const migration of extension.migrations ?? []) {
-      const key = `migration:ext:${extension.name}:${migration.id}`
+      const key = `migration:ext:${extensionKey}:${migration.id}`
+      const legacyKey = `migration:ext:${extension.name}:${migration.id}`
       if (isMigrationKeyApplied(db, key)) continue
-      db.exec(migration.sql)
-      markMigrationKeyApplied(db, key)
+      if (legacyKey !== key && isMigrationKeyApplied(db, legacyKey)) {
+        markMigrationKeyApplied(db, key)
+        continue
+      }
+      db.transaction(() => {
+        db.exec(migration.sql)
+        markMigrationKeyApplied(db, key)
+      })()
     }
   }
 }

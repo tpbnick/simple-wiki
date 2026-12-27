@@ -1,8 +1,8 @@
-import { env } from '$env/dynamic/public'
+import { PUBLIC_WIKI_LOCALE } from '$app/env/public'
 
 /** BCP 47 locale for formatted dates (set PUBLIC_WIKI_LOCALE). */
 function wikiLocale(): string {
-  return env.PUBLIC_WIKI_LOCALE?.trim() || 'en-US'
+  return PUBLIC_WIKI_LOCALE?.trim() || 'en-US'
 }
 
 /**
@@ -15,12 +15,28 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1_048_576).toFixed(1)} MB`
 }
 
+const SQLITE_UTC_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/
+
+/**
+ * Parses a database or ISO timestamp into a Date, treating SQLite's timezone-less
+ * `YYYY-MM-DD HH:MM:SS(.SSS)` strings as UTC.
+ */
+export function parseWikiDate(isoDate: string): Date {
+  const trimmed = isoDate.trim()
+  if (SQLITE_UTC_PATTERN.test(trimmed)) {
+    return new Date(`${trimmed.replace(' ', 'T')}Z`)
+  }
+  return new Date(trimmed)
+}
+
 /**
  * Formats an ISO date string as a readable calendar date.
  * @param isoDate - Date string from git metadata or the database.
  */
 export function formatBuildDate(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString(wikiLocale(), {
+  const date = parseWikiDate(isoDate)
+  if (Number.isNaN(date.getTime())) return isoDate
+  return date.toLocaleDateString(wikiLocale(), {
     year: 'numeric',
     month: 'long',
     day: 'numeric'
@@ -32,7 +48,9 @@ export function formatBuildDate(isoDate: string): string {
  * @param isoDate - Date string from the database.
  */
 export function formatDateTime(isoDate: string): string {
-  return new Date(isoDate).toLocaleString(wikiLocale(), {
+  const date = parseWikiDate(isoDate)
+  if (Number.isNaN(date.getTime())) return isoDate
+  return date.toLocaleString(wikiLocale(), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -46,7 +64,8 @@ export function formatDateTime(isoDate: string): string {
  * @param isoDate - Date string from the database.
  */
 export function toDatetimeAttr(isoDate: string): string {
-  return new Date(isoDate).toISOString()
+  const date = parseWikiDate(isoDate)
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString()
 }
 
 /**
@@ -55,8 +74,9 @@ export function toDatetimeAttr(isoDate: string): string {
  * @param style - `'short'` for labels like `5m ago`, `'long'` for full words.
  */
 export function formatTimeAgo(isoDate: string, style: 'short' | 'long' = 'long'): string {
-  const date = new Date(isoDate)
-  const secondsAgo = Math.floor((Date.now() - date.getTime()) / 1000)
+  const date = parseWikiDate(isoDate)
+  if (Number.isNaN(date.getTime())) return isoDate
+  const secondsAgo = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000))
 
   if (style === 'short') {
     if (secondsAgo < 60) return 'just now'

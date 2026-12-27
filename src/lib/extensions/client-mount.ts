@@ -27,7 +27,11 @@ export function createExtensionArticleMountController(): {
     sync(root, isCancelled, enabledIds = []) {
       const allowed = new Set(enabledIds)
       for (const { id, mount } of mounts) {
-        if (allowed.has(id)) mount.sync(root, isCancelled)
+        if (allowed.has(id)) {
+          mount.sync(root, isCancelled)
+        } else {
+          mount.destroy()
+        }
       }
     },
     detachForHtmlSwap(root) {

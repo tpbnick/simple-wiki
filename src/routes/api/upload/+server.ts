@@ -23,7 +23,12 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
     UPLOAD_WINDOW_MS
   )
 
-  const formData = await request.formData()
+  let formData: FormData
+  try {
+    formData = await request.formData()
+  } catch {
+    error(400, 'Invalid multipart form data')
+  }
   const file = formData.get('file')
 
   if (!(file instanceof File)) error(400, 'No file provided')
@@ -69,7 +74,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
       url: uploadPublicUrl(upload.filename),
       mimeType: upload.mime_type,
       size: upload.size,
-      reused: reusedOnDisk
+      reused: reusedOnDisk || upload.filename !== filename
     })
   } catch (recordError) {
     if (!reusedOnDisk) {

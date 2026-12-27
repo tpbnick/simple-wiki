@@ -1,6 +1,6 @@
 <script lang="ts">
-import { beforeNavigate, invalidateAll } from '$app/navigation'
-import { onMount } from 'svelte'
+import { beforeNavigate, refreshAll } from '$app/navigation'
+import { onMount, untrack } from 'svelte'
 import {
   findInfoboxInContent,
   replaceInfoboxInContent,
@@ -31,7 +31,11 @@ import WikiEditSaveBar from './WikiEditSaveBar.svelte'
 let { data, form }: { data: PageData; form: ActionData } = $props()
 
 const editKey = $derived(
-  data.isNew ? (data.slug === 'new' ? 'new' : data.slug) : (data.page?.slug ?? '')
+  data.isNew
+    ? data.slug === 'new'
+      ? `new:${data.defaultNamespace}:${data.defaultTitle}`
+      : data.slug
+    : `${data.page?.slug ?? ''}:${data.page?.updated_at ?? ''}`
 )
 const baseline = $derived({
   title: data.page?.title ?? data.defaultTitle ?? '',
@@ -140,11 +144,14 @@ $effect(() => {
   if (typeof payload.expectedUpdatedAt === 'string' && payload.expectedUpdatedAt) {
     conflictServerUpdatedAt = payload.expectedUpdatedAt
   }
-  schedulePreview()
+  untrack(() => schedulePreview())
 })
 
-beforeNavigate(({ cancel }) => {
-  if (allowNavigation || saving) return
+beforeNavigate(({ cancel, shallow, type, from, to }) => {
+  if (allowNavigation || saving || shallow || type === 'leave') return
+  if (to && from && to.url.pathname === from.url.pathname && to.url.search === from.url.search) {
+    return
+  }
   if (isDirty && !confirm('You have unsaved changes. Leave anyway?')) {
     cancel()
   }
@@ -152,10 +159,17 @@ beforeNavigate(({ cancel }) => {
 
 async function discardConflictAndReload() {
   if (!confirm('Discard your unsaved changes and load the latest version?')) return
+  const previousEditKey = editKey
   conflictServerUpdatedAt = null
   allowNavigation = true
-  lastEditKey = null
-  await invalidateAll()
+  try {
+    await refreshAll()
+    if (editKey === previousEditKey) {
+      lastEditKey = null
+    }
+  } finally {
+    allowNavigation = false
+  }
 }
 
 function overwriteWithMyChanges() {
@@ -257,17 +271,23 @@ async function handleFileUpload(files: FileList | null) {
   uploadError = ''
   uploading = true
 
-  for (const file of Array.from(files)) {
-    try {
-      const url = await uploadFile(file)
-      if (!url) continue
-      insertAt('\n' + markdownForUpload(file, url) + '\n')
-    } catch {
-      uploadError = 'Upload failed — check the console'
+  const snippets: string[] = []
+  try {
+    for (const file of Array.from(files)) {
+      try {
+        const url = await uploadFile(file)
+        if (!url) continue
+        snippets.push(markdownForUpload(file, url))
+      } catch {
+        uploadError = 'Upload failed — check the console'
+      }
     }
+    if (snippets.length > 0) {
+      insertAt('\n' + snippets.join('\n') + '\n')
+    }
+  } finally {
+    uploading = false
   }
-
-  uploading = false
 }
 
 async function handleInfoboxImageUpload(files: FileList | null, entryIndex: number) {
@@ -283,12 +303,14 @@ async function handleInfoboxImageUpload(files: FileList | null, entryIndex: numb
 
   try {
     const url = await uploadFile(file)
-    if (!url) return
+    if (!url || !infoboxData) return
 
     const entries = infoboxData.entries.map((existing, index) =>
       index === entryIndex && existing.type === 'image' ? { ...existing, image: url } : existing
     )
     updateInfobox({ ...infoboxData, entries })
+  } catch {
+    uploadError = 'Upload failed — check the console'
   } finally {
     infoboxUploading = false
     infoboxUploadingEntryIndex = null
@@ -310,12 +332,15 @@ async function handleImageBoxUpload(boxId: string, itemIndex: number, files: Fil
 
   try {
     const url = await uploadFile(file)
-    if (!url) return
+    const latestBox = imageBoxDataById[boxId]
+    if (!url || !latestBox) return
 
-    const images = box.images.map((existing, index) =>
+    const images = latestBox.images.map((existing, index) =>
       index === itemIndex ? { ...existing, image: url } : existing
     )
-    updateImageBox(boxId, { ...box, images })
+    updateImageBox(boxId, { ...latestBox, images })
+  } catch {
+    uploadError = 'Upload failed — check the console'
   } finally {
     imageBoxUploading = false
     imageBoxUploadingBoxId = null
@@ -377,13 +402,6 @@ function patchPreviewData(patch: Record<string, unknown>) {
   schedulePreview()
 }
 
-function handleToolbarMenuClick(event: MouseEvent) {
-  const target = event.target as HTMLElement | null
-  if (!target?.closest('.infobox-toolbar-wrap')) {
-    showInfoboxAddMenu = false
-  }
-}
-
 function handleContentInput() {
   infoboxSyncPaused = false
   imageBoxSyncPaused = false
@@ -410,6 +428,24 @@ function handleTab(e: KeyboardEvent) {
   handleTabKey(e, textarea, content, setContent)
 }
 
+function handleEditorKeydown(event: KeyboardEvent) {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+  const key = event.key.toLowerCase()
+  if (key === 's') {
+    event.preventDefault()
+    if (!saving) saveFormEl?.requestSubmit()
+    return
+  }
+  if (document.activeElement !== textarea) return
+  if (key === 'b') {
+    event.preventDefault()
+    wrap('**')
+  } else if (key === 'i') {
+    event.preventDefault()
+    wrap('*')
+  }
+}
+
 function togglePreview() {
   showPreview = !showPreview
   localStorage.setItem('wiki-preview-pane', showPreview ? '1' : '0')
@@ -421,7 +457,9 @@ const toolbarActions = createMarkdownToolbarActions({
   insertReference: addReference
 })
 
-const cancelHref = $derived(data.isNew && data.slug === 'new' ? '/' : `/wiki/${data.slug}`)
+const cancelHref = $derived(
+  data.isNew && data.slug === 'new' ? '/' : `/wiki/${encodeURIComponent(data.slug)}`
+)
 
 const saveEnhance = ({ formData }: { formData: FormData }) => {
   saving = true
@@ -434,7 +472,7 @@ const saveEnhance = ({ formData }: { formData: FormData }) => {
     update
   }: {
     result: { type: string }
-    update: (opts?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>
+    update: (opts?: { reset?: boolean; refreshAll?: boolean; navigate?: boolean }) => Promise<void>
   }) => {
     try {
       if (result.type === 'redirect') {
@@ -443,7 +481,7 @@ const saveEnhance = ({ formData }: { formData: FormData }) => {
         return
       }
       // Keep local editor state on validation/conflict failures.
-      await update({ reset: false, invalidateAll: false })
+      await update({ reset: false, refreshAll: false, navigate: false })
     } finally {
       saving = false
     }
@@ -465,10 +503,14 @@ const saveEnhance = ({ formData }: { formData: FormData }) => {
   class="hidden"
   multiple
   accept="image/*,application/pdf,text/plain,.csv,.zip,.json,video/*,audio/*"
-  onchange={(e) => handleFileUpload(e.currentTarget.files)}
+  onchange={(e) => {
+    const files = e.currentTarget.files
+    void handleFileUpload(files)
+    e.currentTarget.value = ''
+  }}
 />
 
-<svelte:window onclick={handleToolbarMenuClick} />
+<svelte:window onkeydown={handleEditorKeydown} />
 
 <div class="flex flex-col h-[calc(100vh-3.5rem)]">
   <WikiEditHeader bind:title bind:namespace {showPreview} onTogglePreview={togglePreview} />

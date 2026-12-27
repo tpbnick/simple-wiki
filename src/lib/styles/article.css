@@ -34,8 +34,93 @@ body {
 .wiki-header {
   background: var(--wiki-header-bg);
   border-bottom: 1px solid var(--wiki-header-border);
-  backdrop-filter: blur(12px) saturate(1.5);
-  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+}
+
+.wiki-reading-progress {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-primary);
+  pointer-events: none;
+  transition: width 80ms linear;
+}
+
+.wiki-code-block {
+  position: relative;
+}
+
+.wiki-code-copy {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.75rem;
+  padding: 0 0.55rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--wiki-border-strong);
+  background: color-mix(in srgb, var(--color-base-100) 88%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.wiki-code-block:hover .wiki-code-copy,
+.wiki-code-block:focus-within .wiki-code-copy,
+.wiki-code-copy[data-copied='true'] {
+  opacity: 0.92;
+}
+
+.wiki-code-copy:hover {
+  opacity: 1;
+  background: var(--color-base-200);
+  border-color: var(--color-primary);
+}
+
+.wiki-code-copy[data-copied='true'] {
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 55%, var(--wiki-border));
+}
+
+.wiki-heading-anchor {
+  display: inline-block;
+  margin-left: 0.45rem;
+  font-weight: 500;
+  color: var(--color-base-content);
+  opacity: 0;
+  text-decoration: none !important;
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease;
+}
+
+.wiki-heading-has-anchor:hover .wiki-heading-anchor,
+.wiki-heading-anchor:focus-visible,
+.wiki-heading-anchor[data-copied='true'] {
+  opacity: 0.45;
+}
+
+.wiki-heading-anchor:hover,
+.wiki-heading-anchor:focus-visible {
+  opacity: 0.9;
+  color: var(--color-primary);
+}
+
+.wiki-heading-anchor[data-copied='true'] {
+  opacity: 1;
+  color: var(--color-success);
 }
 
 /* ─────────────────────────────────────────────────────────

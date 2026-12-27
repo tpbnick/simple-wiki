@@ -19,7 +19,7 @@ function getAppVersion() {
 /** @param {string} cmd */
 function git(cmd) {
   try {
-    return execSync(`git ${cmd}`, { encoding: 'utf8' }).trim()
+    return execSync(`git ${cmd}`, { cwd: repoRoot, encoding: 'utf8' }).trim()
   } catch {
     return null
   }
@@ -28,14 +28,17 @@ function git(cmd) {
 /** @returns {{ version: string, commitSha: string, shortCommit: string, commitDate: string, commitUrl: string, repositoryUrl: string }} */
 export function getBuildInfo() {
   const envCommit = process.env.GIT_COMMIT?.trim()
-  const commitSha =
-    envCommit && envCommit !== 'unknown' ? envCommit : git('rev-parse HEAD') || 'unknown'
+  const validEnvCommit = envCommit && envCommit !== 'unknown' ? envCommit : null
+  const commitSha = validEnvCommit ?? (git('rev-parse HEAD') || 'unknown')
 
   const envShort = process.env.GIT_SHORT_COMMIT?.trim()
+  const validEnvShort = envShort && envShort !== 'unknown' ? envShort : null
   const shortCommit =
-    envShort ||
-    (commitSha !== 'unknown' ? git('rev-parse --short HEAD') : null) ||
-    (commitSha !== 'unknown' ? commitSha.slice(0, 7) : 'unknown')
+    validEnvShort ||
+    (validEnvCommit
+      ? validEnvCommit.slice(0, 7)
+      : (commitSha !== 'unknown' ? git('rev-parse --short HEAD') : null) ||
+        (commitSha !== 'unknown' ? commitSha.slice(0, 7) : 'unknown'))
 
   const commitDate =
     process.env.GIT_COMMIT_DATE?.trim() || git('log -1 --format=%cI') || new Date().toISOString()

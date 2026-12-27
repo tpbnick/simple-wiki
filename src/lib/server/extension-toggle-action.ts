@@ -35,7 +35,13 @@ export function handleExtensionToggleAction(
     return fail(404, { extensionError: 'Unknown extension', tab: 'extensions' })
   }
 
-  const enabled = !isExtensionEnabled(id)
+  const explicitEnabled = formData.get('enabled')
+  const enabled =
+    explicitEnabled === '1' || explicitEnabled === 'true'
+      ? true
+      : explicitEnabled === '0' || explicitEnabled === 'false'
+        ? false
+        : !isExtensionEnabled(id)
   setExtensionEnabled(id, enabled)
 
   return {

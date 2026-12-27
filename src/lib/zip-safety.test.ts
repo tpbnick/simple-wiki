@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  safeUnzip,
   validateZipArchiveLimits,
   validateUnzippedEntrySizes,
   ZipSafetyError
@@ -45,6 +46,30 @@ describe('validateUnzippedEntrySizes', () => {
           maxEntryUncompressed: 1024
         }
       )
+    ).toThrow(ZipSafetyError)
+  })
+
+  it('blocks spoofed Central Directory sizes during streaming safeUnzip', () => {
+    const payload = new Uint8Array(8192).fill(65)
+    const zip = new Uint8Array(zipSync({ 'bomb.txt': payload }))
+
+    // Overwrite uncompressedSize (offset + 24) in Central Directory header to spoof 1 byte.
+    for (let i = 0; i < zip.length - 46; i++) {
+      if (zip[i] === 0x50 && zip[i + 1] === 0x4b && zip[i + 2] === 0x01 && zip[i + 3] === 0x02) {
+        zip[i + 24] = 1
+        zip[i + 25] = 0
+        zip[i + 26] = 0
+        zip[i + 27] = 0
+        break
+      }
+    }
+
+    expect(() =>
+      safeUnzip(zip, {
+        maxEntries: 10,
+        maxTotalUncompressed: 1024,
+        maxEntryUncompressed: 1024
+      })
     ).toThrow(ZipSafetyError)
   })
 })

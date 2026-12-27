@@ -7,10 +7,10 @@ export const AUTHENTICATED_WRITE_WINDOW_MS = 15 * 60 * 1000
 
 function authenticatedWriteRateKey(
   locals: App.Locals,
-  getClientAddress: () => string,
+  _getClientAddress: () => string,
   label: string
 ): string {
-  return `${label}:${getClientAddress()}:${locals.user!.id}`
+  return `${label}:user:${locals.user!.id}`
 }
 
 /**

@@ -9,14 +9,15 @@ export function insertReference(
 ): void {
   const placeholder = 'Source text or [label](url)'
   const marker = `[^: ${placeholder}]`
-  const cursor = textarea.selectionStart
-  const next = content.slice(0, cursor) + marker + content.slice(cursor)
+  const start = textarea.selectionStart
+  const end = textarea.selectionEnd
+  const next = content.slice(0, start) + marker + content.slice(end)
 
   setContent(next)
 
   setTimeout(() => {
     textarea.focus()
-    const valueStart = cursor + '[^: '.length
+    const valueStart = start + '[^: '.length
     textarea.setSelectionRange(valueStart, valueStart + placeholder.length)
   })
 }

@@ -5,6 +5,7 @@ type Theme = WikiTheme
 
 function createThemeStore() {
   let current = $state<Theme>('wiki-light')
+  let initialized = $state(false)
 
   return {
     get current() {
@@ -13,16 +14,20 @@ function createThemeStore() {
     get isDark() {
       return current === 'wiki-dark'
     },
+    get initialized() {
+      return initialized
+    },
 
     init() {
       if (typeof document === 'undefined') return
-      const saved = document.cookie.match(new RegExp(`${WIKI_THEME_COOKIE}=([^;]+)`))?.[1] as
-        | Theme
-        | undefined
+      const saved = document.cookie.match(
+        new RegExp(`(?:^|; )${WIKI_THEME_COOKIE}=([^;]+)`)
+      )?.[1] as Theme | undefined
       if (saved === 'wiki-light' || saved === 'wiki-dark') {
         current = saved
         document.documentElement.setAttribute('data-theme', saved)
       }
+      initialized = true
     },
 
     toggle() {
@@ -31,6 +36,7 @@ function createThemeStore() {
 
     set(t: Theme) {
       current = t
+      initialized = true
       if (typeof document !== 'undefined') {
         const el = document.documentElement
         el.classList.add('no-transition')

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Switch } from 'bits-ui'
 import { enhance } from '$app/forms'
 import { Puzzle } from 'lucide-svelte'
 import type { ActionData } from './$types'
@@ -17,6 +18,9 @@ let {
   }>
   form: ActionData
 } = $props()
+
+let pendingState = $state<Record<string, boolean>>({})
+const formEls: Record<string, HTMLFormElement | undefined> = {}
 </script>
 
 {#if extensions.length === 0}
@@ -26,9 +30,9 @@ let {
     </div>
     <p class="text-base-content/50 text-sm font-medium mb-1">No extensions loaded</p>
     <p class="text-base-content/35 text-xs">
-      Add an extension as <code class="font-mono bg-base-200 px-1 rounded"
-        >extensions/&lt;name&gt;/index.ts</code
-      > in the repo, then restart the server.
+      Add an extension as <code class="font-mono bg-base-200 px-1 rounded">
+        extensions/&lt;name&gt;/index.ts
+      </code> in the repo, then restart the server.
     </p>
   </div>
 {:else}
@@ -38,9 +42,10 @@ let {
 
   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
     {#each extensions as ext (ext.id)}
+      {const checked = $derived(pendingState[ext.id] ?? ext.enabled)}
       <div
-        class="bg-base-100 border border-wiki-border rounded-[var(--radius-box)] shadow-[var(--shadow-sm)] p-4
-               {ext.enabled ? '' : 'opacity-70'}"
+        class="rounded-xl border border-base-200 bg-base-100 p-4
+               {checked ? '' : 'opacity-70'}"
       >
         <div class="flex items-start justify-between gap-3 mb-1">
           <div class="min-w-0">
@@ -49,38 +54,39 @@ let {
           </div>
 
           <form
+            bind:this={formEls[ext.id]}
             method="POST"
-            action="?/toggleExtension"
-            use:enhance={() => {
+            action="?/toggleExtension&tab=extensions"
+            {@attach enhance(() => {
               return async ({ update }) => {
-                await update({ invalidateAll: true })
+                await update({ refreshAll: true, navigate: false })
+                delete pendingState[ext.id]
               }
-            }}
-            class="shrink-0"
+            })}
+            class="shrink-0 flex items-center gap-2"
           >
             <input type="hidden" name="extensionId" value={ext.id} />
-            <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
-              <input
-                type="checkbox"
-                class="peer sr-only"
-                checked={ext.enabled}
-                aria-label="{ext.enabled ? 'Disable' : 'Enable'} {ext.name}"
-                onchange={(event) => {
-                  event.currentTarget.form?.requestSubmit()
-                }}
+            <input type="hidden" name="enabled" value={checked ? '1' : '0'} />
+            <Switch.Root
+              {checked}
+              aria-label="{checked ? 'Disable' : 'Enable'} {ext.name}"
+              onCheckedChange={(next) => {
+                pendingState[ext.id] = next
+                queueMicrotask(() => formEls[ext.id]?.requestSubmit())
+              }}
+              class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full
+                     bg-base-300 p-0.5 transition-colors duration-200
+                     data-[state=checked]:bg-primary
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <Switch.Thumb
+                class="pointer-events-none block h-5 w-5 rounded-full bg-white shadow-sm
+                       transition-transform duration-200 data-[state=checked]:translate-x-5"
               />
-              <span
-                class="relative h-6 w-11 rounded-full bg-base-300 transition-colors duration-200
-                       peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
-                       peer-focus-visible:outline-primary peer-checked:bg-primary
-                       after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full
-                       after:bg-white after:shadow-sm after:transition-transform after:duration-200
-                       after:content-[''] peer-checked:after:translate-x-5"
-              ></span>
-              <span class="text-xs font-medium text-base-content/60 select-none">
-                {ext.enabled ? 'On' : 'Off'}
-              </span>
-            </label>
+            </Switch.Root>
+            <span class="text-xs font-medium text-base-content/60 select-none w-6">
+              {checked ? 'On' : 'Off'}
+            </span>
           </form>
         </div>
 
@@ -88,7 +94,7 @@ let {
           <p class="text-xs text-base-content/55 mt-2">{ext.description}</p>
         {/if}
 
-        {#if !ext.enabled}
+        {#if !checked}
           <p class="text-xs text-base-content/45 mt-2">Disabled — hooks and routes are inactive.</p>
         {/if}
 
@@ -96,9 +102,9 @@ let {
           <a
             href={ext.manageHref}
             class="inline-block text-xs text-primary/70 mt-3 font-medium hover:text-primary transition-colors
-                   {ext.enabled ? '' : 'pointer-events-none opacity-50'}"
-            aria-disabled={!ext.enabled}
-            tabindex={ext.enabled ? 0 : -1}
+                   {checked ? '' : 'pointer-events-none opacity-50'}"
+            aria-disabled={!checked}
+            tabindex={checked ? 0 : -1}
           >
             Open →
           </a>

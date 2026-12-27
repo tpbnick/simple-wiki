@@ -20,7 +20,7 @@ let {
   {revisionRetention}
   isAdmin
   {form}
-  formAction="?/updateRevisionRetention"
+  formAction="?/updateRevisionRetention&tab=recent"
   settingsTab="recent"
   compact
 />

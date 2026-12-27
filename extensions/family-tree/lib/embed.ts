@@ -34,7 +34,7 @@ export function renderFamilyTreeEmbed(params: Record<string, string>): string {
   const treePayload = escapeHtml(encodeFamilyTreePayload(tree.data))
   const canEdit = getRenderContext().canEdit ?? false
   const editorLink = canEdit
-    ? `<a class="btn btn-sm btn-ghost" href="/family-tree/${escapeHtml(slug)}">Edit tree</a>`
+    ? `<a class="wiki-family-tree-embed__edit" href="/family-tree/${escapeHtml(slug)}">Edit tree</a>`
     : ''
 
   return `<div class="wiki-family-tree-embed wiki-card not-prose" data-family="${escapeHtml(slug)}" data-tree="${treePayload}">

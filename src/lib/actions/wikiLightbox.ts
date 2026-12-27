@@ -8,6 +8,7 @@ type Cleanup = () => void
 
 let activeLightbox: { close: () => void } | null = null
 let photoSwipeModule: typeof import('photoswipe') | null = null
+let lightboxRequestId = 0
 
 async function getPhotoSwipe() {
   if (!photoSwipeModule) {
@@ -17,13 +18,18 @@ async function getPhotoSwipe() {
 }
 
 async function openLightbox(images: HTMLImageElement[], startIndex: number) {
+  const requestId = ++lightboxRequestId
   activeLightbox?.close()
 
   const slides = await Promise.all(images.map(resolveSlideData))
+  if (requestId !== lightboxRequestId) return
+
   const shouldLoop = slides.length >= MIN_LOOP_SLIDES
   const safeIndex = Math.min(Math.max(startIndex, 0), slides.length - 1)
   const PhotoSwipe = await getPhotoSwipe()
+  if (requestId !== lightboxRequestId) return
 
+  activeLightbox?.close()
   const lightbox = new PhotoSwipe({
     dataSource: slides,
     index: safeIndex,
@@ -46,20 +52,28 @@ async function openLightbox(images: HTMLImageElement[], startIndex: number) {
 
 function attachLightbox(root: HTMLElement): Cleanup {
   const cleanups: Cleanup[] = []
-  const images = collectLightboxImages(root)
+  const images = collectLightboxImages(root).filter((img) => {
+    const anchor = img.closest('a')
+    return anchor === null || (anchor.textContent?.trim() ?? '').length === 0
+  })
 
   for (const [index, img] of images.entries()) {
+    const anchor = img.closest('a')
+
     img.classList.add('wiki-lightbox-image')
 
-    if (!img.hasAttribute('tabindex')) {
+    const addedTabIndex = !anchor && !img.hasAttribute('tabindex')
+    if (addedTabIndex) {
       img.tabIndex = 0
     }
 
-    if (!img.getAttribute('role')) {
+    const addedRole = !anchor && !img.getAttribute('role')
+    if (addedRole) {
       img.setAttribute('role', 'button')
     }
 
-    if (!img.alt) {
+    const addedAriaLabel = !img.alt && !img.hasAttribute('aria-label')
+    if (addedAriaLabel) {
       img.setAttribute('aria-label', `View image ${index + 1} of ${images.length}`)
     }
 
@@ -69,30 +83,28 @@ function attachLightbox(root: HTMLElement): Cleanup {
       void openLightbox(images, index)
     }
 
-    img.addEventListener('click', onActivate)
-    cleanups.push(() => img.removeEventListener('click', onActivate))
-
-    const onKeydown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return
-      onActivate(event)
-    }
-
-    img.addEventListener('keydown', onKeydown)
-    cleanups.push(() => img.removeEventListener('keydown', onKeydown))
-
-    const anchor = img.closest('a')
     if (anchor) {
       anchor.addEventListener('click', onActivate)
       cleanups.push(() => anchor.removeEventListener('click', onActivate))
       anchor.classList.add('wiki-lightbox-link')
+    } else {
+      img.addEventListener('click', onActivate)
+      cleanups.push(() => img.removeEventListener('click', onActivate))
+
+      const onKeydown = (event: KeyboardEvent) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        onActivate(event)
+      }
+
+      img.addEventListener('keydown', onKeydown)
+      cleanups.push(() => img.removeEventListener('keydown', onKeydown))
     }
 
     cleanups.push(() => {
       img.classList.remove('wiki-lightbox-image')
-      img.removeAttribute('role')
-      if (img.getAttribute('aria-label')?.startsWith('View image ')) {
-        img.removeAttribute('aria-label')
-      }
+      if (addedTabIndex) img.removeAttribute('tabindex')
+      if (addedRole) img.removeAttribute('role')
+      if (addedAriaLabel) img.removeAttribute('aria-label')
       anchor?.classList.remove('wiki-lightbox-link')
     })
   }
@@ -107,7 +119,8 @@ export function mountWikiLightbox(node: HTMLElement): Cleanup {
   return attachLightbox(node)
 }
 
-/** Closes any open wiki lightbox carousel. */
+/** Closes any open wiki lightbox carousel and cancels pending opens. */
 export function closeActiveWikiLightbox(): void {
+  lightboxRequestId += 1
   activeLightbox?.close()
 }

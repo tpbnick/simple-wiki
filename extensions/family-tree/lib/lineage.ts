@@ -18,7 +18,7 @@ export function getPaternalLineage(personId: string, data: FamilyTreeData): Pate
     if (!person) break
 
     const parentId: string | undefined = person.parentIds[0]
-    if (!parentId || !data.people[parentId]) break
+    if (!parentId || !data.people[parentId] || personIds.has(parentId)) break
 
     childEdgeIds.add(current)
     current = parentId

@@ -13,4 +13,14 @@ describe('createWikiTemplateResolver', () => {
     })
     expect(resolver('FamilyTree', { family: 'demo' })).toBe('<div>tree</div>')
   })
+
+  it('substitutes caller arguments over MediaWiki default values without cross-substitution', () => {
+    const resolver = createWikiTemplateResolver({
+      templatePagesBySlug: {
+        badge: 'Color: {{{color|blue}}}, Extra: {{{extra|none}}}'
+      }
+    })
+    const html = resolver('Badge', { color: 'red {{{extra}}}', extra: 'gold' })
+    expect(html).toContain('Color: red {{{extra}}}, Extra: gold')
+  })
 })

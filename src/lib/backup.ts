@@ -13,7 +13,7 @@ import {
   writeFileSync
 } from 'fs'
 import { join, dirname } from 'path'
-import { zipSync, unzipSync } from 'fflate'
+import { zipSync } from 'fflate'
 import { getAppVersion, getWikiName } from '$lib/wiki-identity.js'
 import {
   openDatabase,
@@ -22,13 +22,10 @@ import {
   resolveDatabasePath,
   applyExtensionSchemas
 } from '$lib/db/connection.js'
+import { getConfiguredBackupLimitBytes } from '$lib/env.js'
 import { getExtensions } from '$lib/extensions/server.js'
 import { uploadsDirectory } from '$lib/uploads.server.js'
-import {
-  validateZipArchiveLimits,
-  validateUnzippedEntrySizes,
-  ZipSafetyError
-} from '$lib/zip-safety.js'
+import { safeUnzip, ZipSafetyError } from '$lib/zip-safety.js'
 import { getAllPages } from '$lib/db/index.js'
 import type { Page } from '$lib/db/types.js'
 import { invalidatePageSlugCache } from '$lib/db/slug-cache.js'
@@ -143,8 +140,8 @@ export function parseBackupManifest(text: string): BackupManifest {
   if (!wikiName) throw new BackupError('Manifest is missing wiki_name')
   if (!wikiVersion) throw new BackupError('Manifest is missing wiki_version')
   if (!createdAt) throw new BackupError('Manifest is missing created_at')
-  if (!Number.isInteger(backupFormat) || backupFormat < 1) {
-    throw new BackupError('Manifest has an invalid backup_format')
+  if (!Number.isInteger(backupFormat) || backupFormat < 1 || backupFormat > BACKUP_FORMAT_VERSION) {
+    throw new BackupError('Manifest has an unsupported or invalid backup_format')
   }
 
   return {
@@ -303,6 +300,9 @@ function restoreUploads(uploadEntries: Array<[string, Uint8Array]>): void {
   const backupDir = join(liveDir, `.pre-import-${stamp}`)
   mkdirSync(stagingDir, { recursive: true })
 
+  const backedUp = new Set<string>()
+  const replaced = new Set<string>()
+
   try {
     for (const [filename, data] of uploadEntries) {
       writeFileSync(join(stagingDir, filename), data)
@@ -313,19 +313,25 @@ function restoreUploads(uploadEntries: Array<[string, Uint8Array]>): void {
       if (existsSync(livePath) && statSync(livePath).isFile()) {
         mkdirSync(backupDir, { recursive: true })
         replacePathSync(livePath, join(backupDir, filename))
+        backedUp.add(filename)
       }
     }
 
     for (const [filename] of uploadEntries) {
       replacePathSync(join(stagingDir, filename), join(liveDir, filename))
+      replaced.add(filename)
     }
   } catch (error) {
-    for (const [filename] of uploadEntries) {
+    for (const filename of replaced) {
       const livePath = join(liveDir, filename)
       if (existsSync(livePath)) unlinkSync(livePath)
+    }
 
+    for (const filename of backedUp) {
+      const livePath = join(liveDir, filename)
       const backedUpPath = join(backupDir, filename)
       if (existsSync(backedUpPath)) {
+        if (existsSync(livePath)) unlinkSync(livePath)
         replacePathSync(backedUpPath, livePath)
       }
     }
@@ -362,18 +368,15 @@ function buildImportWarnings(
   return warnings
 }
 
-function unzipBackupArchive(zipBytes: Uint8Array): Record<string, Uint8Array> {
+function unzipBackupArchive(zipBytes: Uint8Array, maxBytes: number): Record<string, Uint8Array> {
   const limits = {
     maxEntries: MAX_BACKUP_ENTRIES,
-    maxTotalUncompressed: MAX_BACKUP_UNCOMPRESSED_BYTES,
-    maxEntryUncompressed: MAX_BACKUP_UNCOMPRESSED_BYTES
+    maxTotalUncompressed: maxBytes,
+    maxEntryUncompressed: maxBytes
   }
 
   try {
-    validateZipArchiveLimits(zipBytes, limits)
-    const entries = unzipSync(zipBytes)
-    validateUnzippedEntrySizes(entries, limits)
-    return entries
+    return safeUnzip(zipBytes, limits)
   } catch (error) {
     if (error instanceof ZipSafetyError) {
       throw new BackupError(error.message)
@@ -384,8 +387,6 @@ function unzipBackupArchive(zipBytes: Uint8Array): Record<string, Uint8Array> {
 
 /** Creates a zip backup containing wiki.db, manifest.txt, and optional uploads/markdown. */
 export async function createBackupArchive(options: BackupOptions = {}): Promise<Uint8Array> {
-  openDatabase()
-
   try {
     beginDatabaseBackup()
   } catch {
@@ -395,11 +396,13 @@ export async function createBackupArchive(options: BackupOptions = {}): Promise<
   const includeUploads = options.includeUploads === true
   const includeMarkdown = options.includeMarkdown === true
   const dbDir = dirname(resolveDatabasePath())
-  mkdirSync(dbDir, { recursive: true })
-  const tempDir = mkdtempSync(join(dbDir, '.wiki-backup-'))
-  const snapshotPath = join(tempDir, BACKUP_DATABASE_FILE)
+  let tempDir: string | null = null
 
   try {
+    mkdirSync(dbDir, { recursive: true })
+    tempDir = mkdtempSync(join(dbDir, '.wiki-backup-'))
+    const snapshotPath = join(tempDir, BACKUP_DATABASE_FILE)
+    openDatabase()
     await snapshotDatabaseToFile(snapshotPath)
     const manifest = createManifest({ includeUploads, includeMarkdown })
     const manifestBytes = new TextEncoder().encode(formatBackupManifest(manifest))
@@ -419,7 +422,7 @@ export async function createBackupArchive(options: BackupOptions = {}): Promise<
 
     return zipSync(zipEntries)
   } finally {
-    rmSync(tempDir, { recursive: true, force: true })
+    if (tempDir) rmSync(tempDir, { recursive: true, force: true })
     endDatabaseBackup()
   }
 }
@@ -446,8 +449,9 @@ export function importBackupArchive(
     )
   }
 
-  if (zipBytes.byteLength > MAX_BACKUP_BYTES) {
-    throw new BackupError(`Backup file exceeds ${MAX_BACKUP_BYTES} bytes`)
+  const maxBytes = getConfiguredBackupLimitBytes()
+  if (zipBytes.byteLength > maxBytes) {
+    throw new BackupError(`Backup file exceeds ${maxBytes} bytes`)
   }
 
   if (isDatabaseOperationInProgress()) {
@@ -457,7 +461,7 @@ export function importBackupArchive(
   beginDatabaseImport()
 
   try {
-    const entries = unzipBackupArchive(zipBytes)
+    const entries = unzipBackupArchive(zipBytes, maxBytes)
 
     const manifestBytes = entries[BACKUP_MANIFEST_FILE]
     const databaseBytes = entries[BACKUP_DATABASE_FILE]
@@ -497,7 +501,7 @@ export function importBackupArchive(
         replacePathSync(stagingPath, livePath)
         removeSidecarFiles(livePath)
         openDatabase({ duringImport: true })
-        applyExtensionSchemas(getExtensions())
+        applyExtensionSchemas(getExtensions(), { duringImport: true })
         invalidatePageSlugCache()
         runOnDatabaseReset()
 
@@ -530,7 +534,7 @@ export function importBackupArchive(
 
         try {
           openDatabase({ duringImport: true })
-          applyExtensionSchemas(getExtensions())
+          applyExtensionSchemas(getExtensions(), { duringImport: true })
         } catch {
           // Rollback opened the previous database file; avoid masking the original import error.
         }

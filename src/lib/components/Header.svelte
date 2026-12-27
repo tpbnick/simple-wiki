@@ -1,18 +1,22 @@
 <script lang="ts">
 import { goto } from '$app/navigation'
-import { base } from '$app/paths'
+import { asset } from '$app/paths'
 import { page } from '$app/state'
 import { onMount } from 'svelte'
-import ThemeToggle from './ThemeToggle.svelte'
 import SettingsPanel from './SettingsPanel.svelte'
+import UiTooltip from './UiTooltip.svelte'
+import { commandPaletteStore } from '$lib/stores/command-palette.svelte.js'
+import { platformStore } from '$lib/stores/platform.svelte.js'
 import { sidebarStore } from '$lib/stores/sidebar.svelte.js'
 import { tocStore } from '$lib/stores/toc.svelte.js'
-import { shouldShowReaderSidebar, readerTocEntryCount } from '$lib/reader-view.js'
+import { shouldShowReaderSidebar, readerTocEntryCount, isReaderViewPath } from '$lib/reader-view.js'
 import { MIN_SEARCH_SUGGESTION_LENGTH } from '$lib/search-constants.js'
-import { Search, LayoutDashboard, LogOut, LogIn, FilePlus } from 'lucide-svelte'
+import type { WikiTheme } from '$lib/wiki-theme.js'
+import { Search, LayoutDashboard, LogOut, LogIn, FilePlus, Command } from 'lucide-svelte'
 
 interface Props {
   user?: App.Locals['user']
+  initialTheme?: WikiTheme
 }
 
 interface Suggestion {
@@ -20,7 +24,7 @@ interface Suggestion {
   title: string
 }
 
-let { user }: Props = $props()
+let { user, initialTheme }: Props = $props()
 let query = $state('')
 let searchFocused = $state(false)
 let suggestions = $state<Suggestion[]>([])
@@ -30,13 +34,19 @@ let activeIndex = $state(-1)
 let searchInput = $state<HTMLInputElement | null>(null)
 let suggestAbort: AbortController | null = null
 let suggestTimer: ReturnType<typeof setTimeout> | undefined
+let blurTimer: ReturnType<typeof setTimeout> | undefined
+let suggestRequestId = 0
+let readingProgress = $state(0)
+let showReadingProgress = $state(false)
+
+const isReaderView = $derived(isReaderViewPath(page.url.pathname))
 
 const showSuggestions = $derived(
   searchFocused && query.trim().length >= MIN_SEARCH_SUGGESTION_LENGTH
 )
 
 const extensionNavCount = $derived(
-  Array.isArray(page.data.sidebarItems) ? page.data.sidebarItems.length : 0
+  (Array.isArray(page.data.sidebarItems) ? page.data.sidebarItems.length : 0) + 1
 )
 
 const tocEntryCount = $derived(
@@ -48,9 +58,68 @@ const showSidebarToggle = $derived(
 
 onMount(() => {
   sidebarStore.init()
+
+  let rafId = 0
+  const updateProgress = () => {
+    rafId = 0
+    if (!isReaderViewPath(window.location.pathname)) {
+      showReadingProgress = false
+      readingProgress = 0
+      return
+    }
+    const scrollable = document.documentElement.scrollHeight - window.innerHeight
+    if (scrollable <= 120) {
+      showReadingProgress = false
+      readingProgress = 0
+      return
+    }
+    showReadingProgress = true
+    readingProgress = Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100))
+  }
+
+  const scheduleProgress = () => {
+    if (!rafId) rafId = requestAnimationFrame(updateProgress)
+  }
+
+  const handleShortcut = (event: KeyboardEvent) => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+    const target = event.target as HTMLElement | null
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return
+    }
+    if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+    event.preventDefault()
+    searchInput?.focus()
+    searchInput?.select()
+  }
+
+  updateProgress()
+  window.addEventListener('scroll', scheduleProgress, { passive: true })
+  window.addEventListener('resize', scheduleProgress, { passive: true })
+  window.addEventListener('keydown', handleShortcut)
+
   return () => {
+    if (rafId) cancelAnimationFrame(rafId)
+    window.removeEventListener('scroll', scheduleProgress)
+    window.removeEventListener('resize', scheduleProgress)
+    window.removeEventListener('keydown', handleShortcut)
     clearTimeout(suggestTimer)
+    clearTimeout(blurTimer)
     suggestAbort?.abort()
+  }
+})
+
+$effect(() => {
+  page.url.pathname
+  if (!isReaderView) {
+    showReadingProgress = false
+    readingProgress = 0
   }
 })
 
@@ -71,6 +140,8 @@ function scheduleSuggestions() {
 async function fetchSuggestions() {
   const q = query.trim()
   if (q.length < MIN_SEARCH_SUGGESTION_LENGTH) {
+    suggestAbort?.abort()
+    suggestRequestId += 1
     suggestions = []
     activeIndex = -1
     suggestLoading = false
@@ -79,14 +150,17 @@ async function fetchSuggestions() {
   }
 
   suggestAbort?.abort()
-  suggestAbort = new AbortController()
+  const controller = new AbortController()
+  suggestAbort = controller
+  const requestId = ++suggestRequestId
   suggestLoading = true
   suggestError = null
 
   try {
     const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=8&suggestions=1`, {
-      signal: suggestAbort.signal
+      signal: controller.signal
     })
+    if (requestId !== suggestRequestId) return
     if (!res.ok) {
       suggestions = []
       suggestError = 'Search is temporarily unavailable'
@@ -95,11 +169,14 @@ async function fetchSuggestions() {
     suggestions = await res.json()
     activeIndex = -1
   } catch (err) {
+    if (requestId !== suggestRequestId) return
     if (err instanceof DOMException && err.name === 'AbortError') return
     suggestions = []
     suggestError = 'Search is temporarily unavailable'
   } finally {
-    suggestLoading = false
+    if (requestId === suggestRequestId) {
+      suggestLoading = false
+    }
   }
 }
 
@@ -150,8 +227,21 @@ function handleSearchKeydown(e: KeyboardEvent) {
   }
 }
 
+function handleSearchFocus() {
+  clearTimeout(blurTimer)
+  searchFocused = true
+  if (
+    query.trim().length >= MIN_SEARCH_SUGGESTION_LENGTH &&
+    suggestions.length === 0 &&
+    !suggestLoading
+  ) {
+    void fetchSuggestions()
+  }
+}
+
 function handleSearchBlur() {
-  setTimeout(() => {
+  clearTimeout(blurTimer)
+  blurTimer = setTimeout(() => {
     searchFocused = false
     activeIndex = -1
   }, 150)
@@ -181,7 +271,7 @@ function handleSearchBlur() {
 
     <a href="/" class="flex items-center shrink-0 group" aria-label="Wiki home">
       <img
-        src="{base}/favicon/favicon.svg"
+        src={asset('favicon/favicon.svg')}
         alt=""
         width="32"
         height="32"
@@ -204,7 +294,7 @@ function handleSearchBlur() {
           placeholder="Search pages…"
           bind:value={query}
           oninput={handleQueryInput}
-          onfocus={() => (searchFocused = true)}
+          onfocus={handleSearchFocus}
           onblur={handleSearchBlur}
           onkeydown={handleSearchKeydown}
           role="combobox"
@@ -213,11 +303,30 @@ function handleSearchBlur() {
           aria-autocomplete="list"
           aria-activedescendant={activeIndex >= 0 ? `wiki-search-option-${activeIndex}` : undefined}
           autocomplete="off"
-          class="w-full h-9 pl-9 pr-4 rounded-lg border bg-base-200 text-sm
+          class="w-full h-9 pl-9 pr-4 md:pr-16 rounded-lg border bg-base-200 text-sm
                  border-base-300 hover:border-base-content/20 focus:border-primary
                  focus:outline-none focus:ring-2 focus:ring-primary/20
                  placeholder:text-base-content/40 transition-all"
         />
+
+        {#if !platformStore.isTouch && !query}
+          <button
+            type="button"
+            onclick={() => commandPaletteStore.open()}
+            aria-label="Quick jump ({platformStore.shortcut('K')})"
+            class="hidden md:inline-flex items-center gap-0.5 absolute right-2 top-1/2 -translate-y-1/2
+                   h-6 px-1.5 rounded-md text-[0.68rem] font-mono font-medium
+                   text-base-content/45 border border-base-300 bg-base-100/80
+                   hover:border-base-content/25 hover:text-base-content transition-colors"
+          >
+            {#if platformStore.isMac}
+              <Command size={10} />
+              <span>K</span>
+            {:else}
+              <span>Ctrl K</span>
+            {/if}
+          </button>
+        {/if}
 
         {#if showSuggestions}
           <ul
@@ -277,7 +386,7 @@ function handleSearchBlur() {
       </div>
     </form>
 
-    <div class="flex items-center gap-1 ml-auto">
+    <div class="flex items-center gap-1.5 ml-auto">
       {#if user}
         <a
           href="/wiki/new/edit"
@@ -296,11 +405,12 @@ function handleSearchBlur() {
           <FilePlus size={14} />
           New page
         </a>
+
         {#if user.isAdmin}
           <a
             href="/admin"
             class="sm:hidden w-8 h-8 flex items-center justify-center rounded-lg
-                 text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
+                   text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
             aria-label="Admin dashboard"
             title="Admin dashboard"
           >
@@ -309,23 +419,28 @@ function handleSearchBlur() {
           <a
             href="/admin"
             class="hidden sm:flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium
-                 text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
+                   text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
             title="Admin dashboard"
           >
             <LayoutDashboard size={14} />
             Admin
           </a>
         {/if}
+
         <form method="POST" action="/logout">
-          <button
-            type="submit"
-            class="w-8 h-8 flex items-center justify-center rounded-lg text-base-content/50
-                   hover:bg-base-200 hover:text-base-content transition-colors"
-            aria-label="Sign out"
-            title="Sign out"
-          >
-            <LogOut size={15} />
-          </button>
+          <UiTooltip label="Sign out">
+            {#snippet children({ props })}
+              <button
+                {...props}
+                type="submit"
+                class="w-8 h-8 flex items-center justify-center rounded-lg text-base-content/50
+                       hover:bg-base-200 hover:text-base-content transition-colors"
+                aria-label="Sign out"
+              >
+                <LogOut size={15} />
+              </button>
+            {/snippet}
+          </UiTooltip>
         </form>
       {:else}
         <a
@@ -337,8 +452,10 @@ function handleSearchBlur() {
           <span class="hidden sm:inline">Sign in</span>
         </a>
       {/if}
-      <SettingsPanel />
-      <ThemeToggle />
+      <SettingsPanel {initialTheme} />
     </div>
   </div>
+  {#if showReadingProgress && readingProgress > 0}
+    <div class="wiki-reading-progress" style="width: {readingProgress}%" aria-hidden="true"></div>
+  {/if}
 </header>

@@ -9,7 +9,7 @@ import { renderFamilyTreeEmbed } from './lib/embed.js'
 
 const extension: WikiExtension = {
   name: 'Family Tree',
-  version: '0.1.0',
+  version: '0.1.1',
   description: 'Interactive vertical family trees',
   manageHref: '/family-tree',
   schema: FAMILY_TREE_SCHEMA,

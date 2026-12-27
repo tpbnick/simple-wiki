@@ -1,4 +1,6 @@
 <script lang="ts">
+import { Tabs } from 'bits-ui'
+import { goto } from '$app/navigation'
 import {
   FileText,
   FolderOpen,
@@ -18,7 +20,8 @@ let {
   recentCount,
   templateCount,
   extensionCount,
-  userCount
+  userCount,
+  onOpenChangePassword
 }: {
   tab: string
   pageCount: number
@@ -27,6 +30,7 @@ let {
   templateCount: number
   extensionCount: number
   userCount: number
+  onOpenChangePassword: () => void
 } = $props()
 
 const tabs = $derived([
@@ -54,14 +58,15 @@ const tabs = $derived([
       </div>
     </div>
     <div class="flex gap-2">
-      <a
-        href="/admin/change-password"
+      <button
+        type="button"
+        onclick={onOpenChangePassword}
         class="flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm text-base-content/60
                hover:bg-base-200 hover:text-base-content border border-base-300 transition-all"
       >
         <Key size={13} />
         <span class="hidden sm:inline">Password</span>
-      </a>
+      </button>
       <a
         href="/"
         class="flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium
@@ -72,33 +77,37 @@ const tabs = $derived([
     </div>
   </div>
 
-  <div class="flex gap-0.5 mt-4 -mb-5 overflow-x-auto" role="tablist" aria-label="Admin sections">
-    {#each tabs as t}
-      <a
-        href="/admin?tab={t.id}"
-        role="tab"
-        aria-selected={tab === t.id}
-        data-sveltekit-replacestate
-        data-sveltekit-keepfocus
-        data-sveltekit-noscroll
-        class="flex items-center gap-1.5 px-3 pb-3 pt-1 text-sm font-medium transition-colors whitespace-nowrap
-               {tab === t.id
-          ? 'text-primary border-b-2 border-primary -mb-px'
-          : 'text-base-content/50 hover:text-base-content'}"
-      >
-        <t.icon size={13} />
-        {t.label}
-        {#if t.count !== undefined}
-          <span
-            class="px-1.5 py-0.5 rounded-full text-xs font-semibold
-                       {tab === t.id
-              ? 'bg-primary/15 text-primary'
-              : 'bg-base-200 text-base-content/50'}"
-          >
-            {t.count}
-          </span>
-        {/if}
-      </a>
-    {/each}
-  </div>
+  <Tabs.Root
+    value={tab}
+    onValueChange={(next) => {
+      if (next && next !== tab) {
+        void goto(`/admin?tab=${encodeURIComponent(next)}`, { reset: false, replace: true })
+      }
+    }}
+  >
+    <Tabs.List class="flex gap-0.5 mt-4 -mb-5 overflow-x-auto" aria-label="Admin sections">
+      {#each tabs as t (t.id)}
+        <Tabs.Trigger
+          value={t.id}
+          class="flex items-center gap-1.5 px-3 pb-3 pt-1 text-sm font-medium transition-colors whitespace-nowrap
+                 text-base-content/50 hover:text-base-content border-b-2 border-transparent -mb-px
+                 data-[state=active]:text-primary data-[state=active]:border-primary
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded-t-md"
+        >
+          <t.icon size={13} />
+          {t.label}
+          {#if t.count !== undefined}
+            <span
+              class="px-1.5 py-0.5 rounded-full text-xs font-semibold
+                     {tab === t.id
+                ? 'bg-primary/15 text-primary'
+                : 'bg-base-200 text-base-content/50'}"
+            >
+              {t.count}
+            </span>
+          {/if}
+        </Tabs.Trigger>
+      {/each}
+    </Tabs.List>
+  </Tabs.Root>
 </div>
