@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM oven/bun:1.3.1-alpine AS bun
+FROM oven/bun:1.5.0-alpine AS bun
 
 # ── Build ─────────────────────────────────────────────────
 FROM node:22-alpine AS builder
