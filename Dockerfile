@@ -3,7 +3,7 @@
 FROM oven/bun:1.3.1-alpine AS bun
 
 # ── Build ─────────────────────────────────────────────────
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
@@ -31,7 +31,7 @@ RUN bun node_modules/@sveltejs/kit/svelte-kit.js sync \
   && find build -name '*.map' -delete
 
 # ── Production ────────────────────────────────────────────
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 
 RUN apk add --no-cache su-exec shadow \
