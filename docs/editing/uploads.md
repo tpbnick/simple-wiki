@@ -1,33 +1,26 @@
 # Uploads
 
-Signed-in users can upload images and files.
+Authenticated users can upload images and file attachments directly from the editor.
 
-## From the editor
+## Uploading from the editor
 
-**Upload button** — pick a file; the markdown link is inserted at your cursor:
+- **Upload button** — select a file to upload and insert its Markdown reference at the cursor:
+  - Images: `![filename](url)`
+  - Other files: `[filename](url)`
+- **Drag and drop** — drop a file onto the Markdown editor pane to upload and insert its link.
+- **Infobox & Image box editors** — each image slot provides a dedicated upload control.
 
-- Images → `![filename](url)`
-- Other files → `[filename](url)`
+Family tree person photos use the same upload storage. See [Family trees](../family-trees.md).
 
-**Drag and drop** — drop a file onto the markdown pane. Same result.
+## Referencing uploads in Markdown
 
-**Infobox / ImageBox panels** — each has its own upload button per image slot.
-
-Family tree person photos work the same way in the tree editor. See [Family trees](../family-trees.md).
-
-## Using uploads in markdown
-
-Files are served at `/uploads/[filename]`:
+Uploaded files are served from `/uploads/[filename]`:
 
 ```markdown
 ![Diagram](/uploads/diagram.png)
 [Download PDF](/uploads/report.pdf)
 ```
 
-## Admin → Files
+## Managing files
 
-Admins can browse, preview, rename, and delete uploads. Renaming a file updates its links across the wiki automatically.
-
-## Tips
-
-- Descriptive filenames help — they show up in your markdown
+Under **Admin → Files**, administrators can filter, preview, rename, and delete uploads. Renaming an uploaded file automatically updates references across existing wiki pages.

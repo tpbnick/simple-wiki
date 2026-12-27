@@ -1,42 +1,41 @@
 # First login
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Sign-in page](../assets/screenshots/login.png)
+
 _The sign-in form at `/login`._
 
 </div>
 
-The first time Simple-Wiki starts with an empty database, it creates an `admin` account. This only happens once.
+On first startup with an empty database, Simple-Wiki automatically creates an initial `admin` account.
 
-## Getting the password
+## Initial credentials
 
-**Default:** the server prints a random one-time password in the terminal:
+**Generated password (default):** If `ADMIN_PASSWORD` is not configured, the server generates a one-time password and writes it to standard output once:
 
-```
+```text
 [auth] Created initial admin user.
 [auth]   Username: admin
 [auth]   One-time password: <random-password>
 ```
 
-Ask whoever installed the wiki, or check the logs from that first startup. The password is shown exactly once.
+Retrieve this value from the container or server startup logs.
 
-**Alternative:** the installer can set `ADMIN_PASSWORD` in `.env` before the first start (at least 8 characters). Use that value to sign in.
+**Configured password:** Set `ADMIN_PASSWORD` (minimum 8 characters) in your environment configuration prior to the first startup to define the initial password explicitly.
 
-!!! warning "Only applies on first boot"
-Setting `ADMIN_PASSWORD` later does nothing. It only works when the admin account is first created. To start over, delete `wiki.db` and restart — but you'll lose all wiki data.
+::: warning Applies only to initial bootstrap
+Changing `ADMIN_PASSWORD` after the `admin` user has been created has no effect. To reset an existing password, use the password reset CLI script documented in [User management](../admin/users.md#resetting-a-password).
+:::
 
-## Signing in for the first time
+## Completing first sign-in
 
-1. Go to `/login` or click **Sign in**
-2. Username: `admin`
-3. Enter the initial password
-4. You'll be sent to **Change password** — pick something new (8+ characters)
+1. Open `/login` or click **Sign in** in the header.
+2. Enter username `admin` and the initial password.
+3. On the **Set your password** screen, enter and confirm a new password (minimum 8 characters).
 
-Every new account, not just admin, must change its password on first login.
+All newly created accounts are required to change their password on first sign-in.
 
-## Adding more users
+## Creating additional users
 
-As admin, go to **Admin → Users** to create editor accounts. Each gets a one-time password shown once at creation.
-
-See [User management](../admin/users.md).
+Administrators can add accounts under **Admin → Users**. Each new account receives a one-time password displayed once upon creation. See [User management](../admin/users.md).

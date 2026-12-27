@@ -1,33 +1,35 @@
-# Welcome
+---
+layout: home
 
-Simple-Wiki is a personal markdown wiki — wiki links, search, uploads, revision history, templates, and an admin dashboard. Most people run it on a home network or NAS.
+hero:
+  name: Simple-Wiki
+  text: User Guide
+  tagline: A self-hosted Markdown wiki with wiki links, full-text search, revision history, templates, and an integrated admin dashboard.
+  image:
+    src: /logo.png
+    alt: Simple-Wiki logo
+  actions:
+    - theme: brand
+      text: Get Started
+      link: /getting-started/first-login
+    - theme: alt
+      text: Admin Dashboard
+      link: /admin/
+    - theme: alt
+      text: View on GitHub
+      link: https://github.com/tpbnick/simple-wiki
 
-<div class="screenshot" markdown>
+features:
+  - title: Markdown & Wiki Links
+    details: GitHub Flavored Markdown, Shiki syntax highlighting, automatic sidebar TOC, footnotes, and [[wiki links]] with red links for missing pages.
+  - title: Fast Search & Command Palette
+    details: Instant header suggestions, full-text search with highlighted snippets, and a ⌘K / Ctrl+K command palette for pages, headings, and actions.
+  - title: Split Editor & Templates
+    details: Live client-side preview with zero server round-trips, visual builders for Infoboxes and Image Boxes, reusable templates, and drag-and-drop uploads.
+  - title: History, Backups & Extensions
+    details: Full per-page revision diffs with non-destructive restore, one-click zip backups, user management, configurable homepage, and bundled Family Trees.
+---
 
-![Simple-Wiki home page](assets/screenshots/home.png)
-_The home page with sidebar table of contents and a built-in syntax cheat sheet._
-
+<div class="home-preview">
+  <img src="./assets/screenshots/home.png" alt="Simple-Wiki home page" />
 </div>
-
-This guide covers **using** the wiki. For installation, Docker, and server settings, see the [project README](https://github.com/tpbnick/simple-wiki).
-
-## What you can do
-
-| Role        | Capabilities                                                                         |
-| ----------- | ------------------------------------------------------------------------------------ |
-| **Visitor** | Read, search, tweak reading settings (when public read is on)                        |
-| **Editor**  | Create and edit pages, upload files, view history, restore revisions, use extensions |
-| **Admin**   | All of the above, plus users, backups, extensions, and revision limits               |
-
-!!! note "Every account can edit"
-There are no read-only editors. Only create accounts for people you trust.
-
-## Where to start
-
-- New to the wiki? [First login](getting-started/first-login.md) then [Navigation](getting-started/navigation.md)
-- Want to write? [Editing basics](editing/basics.md)
-- Running the wiki? [Admin dashboard](admin/index.md)
-
-## Built-in help
-
-Your wiki also has a help article at `/wiki/help`. Open it from the gear icon → **Help**, or visit that URL directly.

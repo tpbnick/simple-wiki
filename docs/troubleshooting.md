@@ -1,72 +1,72 @@
 # Troubleshooting
 
-## Cannot sign in
+## Authentication
 
-| Problem                        | What to try                                                                                                                                                                                  |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Forgot admin password          | In Docker: `docker exec -u wiki <container> node scripts/reset-password.mjs admin` (prints a new temp password). Locally: `bun run reset-password -- admin`. Or check first-boot server logs |
-| "Invalid username or password" | Check caps lock. Usernames are case-sensitive                                                                                                                                                |
-| Redirected to change password  | Normal on first login — set a new password at `/admin/change-password`                                                                                                                       |
-| "Too many login attempts"      | Wait about 15 minutes, then try again                                                                                                                                                        |
-| Page requires login to read    | Public read may be off — sign in, or ask your host to enable `PUBLIC_READ`                                                                                                                   |
+| Issue                          | Resolution                                                                                                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forgotten admin password       | In Docker: `docker exec -u wiki <container> node scripts/reset-password.mjs admin`. Locally: `bun run reset-password -- admin`. For a fresh install, check first-boot logs. |
+| "Invalid username or password" | Verify credentials and check Caps Lock. Usernames are case-sensitive.                                                                                                       |
+| Redirected to change password  | Expected on first sign-in or after a password reset — set a new password at `/admin/change-password`.                                                                       |
+| "Too many login attempts"      | Rate limiting is active; wait approximately 15 minutes before retrying.                                                                                                     |
+| Login required to read pages   | `PUBLIC_READ` is disabled (`PUBLIC_READ=false`). Sign in, or enable `PUBLIC_READ=true` in server configuration.                                                             |
 
-## Page won't save
+## Saving pages
 
-| Problem             | What to try                                                      |
-| ------------------- | ---------------------------------------------------------------- |
-| Edit conflict       | Use **Reload latest** or **Overwrite with mine** on the banner   |
-| Content too large   | Page markdown is limited to 2 MB per save (uploads don't count)  |
-| Not signed in       | Sign in first                                                    |
-| "Too many requests" | You hit a rate limit — wait a minute and retry                   |
-| Duplicate page      | A page at that address already exists — open it and edit instead |
+| Issue               | Resolution                                                                      |
+| ------------------- | ------------------------------------------------------------------------------- |
+| Edit conflict       | Choose **Reload latest** or **Overwrite with mine** on the conflict banner.     |
+| Content too large   | Raw Markdown content is capped at 2 MB per save (uploaded files are separate).  |
+| Not signed in       | Sign in before saving edits.                                                    |
+| "Too many requests" | Request rate limit reached; wait a minute and retry.                            |
+| Duplicate page      | A page with that slug already exists — open and edit the existing page instead. |
 
-## Broken images or links
+## Images and links
 
-| Problem             | What to try                                                        |
-| ------------------- | ------------------------------------------------------------------ |
-| Broken image        | Check **Admin → Files** — the upload may have been deleted         |
-| Red wiki link       | The target page doesn't exist yet — click to create it (signed in) |
-| Can't delete a file | A page still references it — remove the reference first            |
+| Issue                | Resolution                                                                   |
+| -------------------- | ---------------------------------------------------------------------------- |
+| Broken image         | Check **Admin → Files** to confirm the uploaded asset has not been deleted.  |
+| Red wiki link        | The target page does not exist yet — select it while signed in to create it. |
+| Cannot delete a file | Remove remaining references to the file from wiki articles before deleting.  |
 
-## Search returns nothing
+## Search
 
-- Type at least three characters for header suggestions
-- Search covers articles and help pages — try simpler, plain-text words
+- Header search suggestions appear after entering at least three characters.
+- Full-text search indexes pages in the `Article` and `Help` namespaces.
 
-## History and diffs
+## Revision history
 
-| Problem                     | What to try                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| "Diff too large to display" | The change is saved; the diff is just too big to show inline. You can still restore |
-| Can't restore               | You must be signed in. Refresh the history page if the restore button fails         |
+| Issue                       | Resolution                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| "Diff too large to display" | The revision is stored normally, but the diff exceeds inline display limits. Restore still works. |
+| Cannot restore a revision   | Confirm you are signed in, then refresh the history page and retry.                               |
 
-## Family tree issues
+## Family trees
 
-| Problem           | What to try                                                                                               |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| Embed is empty    | Check **Admin → Extensions** — Family Tree must be enabled. Verify the `family=` slug matches a real tree |
-| Changes not saved | Click **Save** in the tree editor. Don't leave with unsaved changes                                       |
-| Edit conflict     | Use **Reload latest** or **Overwrite with mine** — same choices as wiki page conflicts                    |
+| Issue             | Resolution                                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| Embed is empty    | Confirm **Family Tree** is enabled in **Admin → Extensions** and verify the `family=` slug matches a tree. |
+| Changes not saved | Click **Save** (or press <kbd>⌘S</kbd> / <kbd>Ctrl+S</kbd>) in the tree editor before leaving the page.    |
+| Edit conflict     | Select **Reload latest** or **Overwrite with mine** on the conflict banner.                                |
 
-## Backup import
+## Backup imports
 
-| Problem           | What to try                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| Import fails      | Use a valid Simple-Wiki backup zip and confirm the database overwrite acknowledgement      |
-| 413 / too large   | Increase `BODY_SIZE_LIMIT` (defaults to `512M` with `bun run start` / Docker) and restart  |
-| 503 during import | Normal — the database is swapping. Wait a few seconds and refresh                          |
-| Missing uploads   | Enable **Restore uploads** during import. Files on disk that aren't in the backup are kept |
+| Issue             | Resolution                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| Import fails      | Ensure the archive is a valid Simple-Wiki backup `.zip` and complete both confirmation prompts.      |
+| 413 / too large   | Increase `BODY_SIZE_LIMIT` (default `512M` with `bun run start` / Docker) and restart the server.    |
+| 503 during import | Expected while the database swap runs; wait a few seconds and refresh.                               |
+| Missing uploads   | Enable **Restore uploaded files from backup** during import. Existing files not in the zip are kept. |
 
-## Browser issues
+## Browser behavior
 
-| Problem               | What to try                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Blank or stuck page   | Hard refresh (++Cmd+Shift+R++ on Mac, ++Ctrl+Shift+R++ on Windows). Try disabling browser extensions on localhost |
-| Reading settings lost | They're stored per browser — they don't sync                                                                      |
-| Theme resets          | Make sure cookies are enabled                                                                                     |
+| Issue                 | Resolution                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| Blank or stale page   | Perform a hard refresh (<kbd>⌘⇧R</kbd> on macOS, <kbd>Ctrl+Shift+R</kbd> on Windows/Linux). |
+| Reading settings lost | Preferences are stored per browser and do not sync across devices or profiles.              |
+| Theme resets          | Confirm cookies are enabled for the site.                                                   |
 
-## Still stuck?
+## Additional resources
 
-- Read the built-in help at `/wiki/help` on your wiki
-- See the [project README](https://github.com/tpbnick/simple-wiki) for installation and hosting
-- [Open an issue](https://github.com/tpbnick/simple-wiki/issues) on GitHub
+- Built-in reference page at `/wiki/help`
+- Deployment and configuration docs in the [project README](https://github.com/tpbnick/simple-wiki)
+- Issue tracker on [GitHub](https://github.com/tpbnick/simple-wiki/issues)

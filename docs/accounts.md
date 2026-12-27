@@ -1,62 +1,62 @@
 # Accounts & access
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Sign-in page](assets/screenshots/login.png)
-_Visitors can browse without signing in when public read is enabled. Editors sign in via this form._
+
+_Sign-in form at `/login`._
 
 </div>
 
-## Public read vs private wiki
+## Public read vs. private access
 
-On most home-network setups, **public read** is on — anyone can browse and search without an account. That's the default.
+By default, **public read access** (`PUBLIC_READ=true`) is enabled so visitors can browse and search the wiki without an account.
 
-If your wiki is on the public internet, the person who hosts it may turn public read off (`PUBLIC_READ=false`). Then every page requires a login.
+For private deployments or instances exposed to the public internet, set `PUBLIC_READ=false` to require authentication for all pages and assets.
 
 ## Roles
 
-| Role        | What you can do                                                                                |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| **Visitor** | Read and search (when public read is on), change reading settings                              |
-| **Editor**  | Everything above, plus create and edit pages, upload files, restore revisions, use extensions  |
-| **Admin**   | Everything above, plus the admin dashboard: users, backups, extension toggles, revision limits |
+| Role        | Capabilities                                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Visitor** | Read pages, search, and adjust reading preferences (when public read access is enabled)                           |
+| **Editor**  | All visitor capabilities, plus creating/editing pages, uploading files, restoring revisions, and using extensions |
+| **Admin**   | All editor capabilities, plus user management, backups, extension toggles, and retention limits                   |
 
-!!! important "Every account can edit everything"
-There is no read-only editor role. If someone has an account, they can edit any page. Only give accounts to people you trust with the whole wiki.
+::: warning All accounts can edit content
+Simple-Wiki does not provide a read-only authenticated role. Only create accounts for users trusted to edit the wiki.
+:::
 
 ## Signing in
 
-1. Click **Sign in** in the header (or go to `/login`)
-2. Enter your username and password
-3. Use the eye icon to show or hide your password while typing
+1. Click **Sign in** in the header (or navigate to `/login`).
+2. Enter your username and password.
+3. Use the visibility toggle inside the password field if needed.
 
-After a successful login, you return to the page you were on. If you clicked something that required login first, the URL may include `?next=/some/path` to send you back there.
+After authenticating, you are redirected back to your previous page (or the URL specified by the `next` query parameter).
 
-## Password rules
+## Password requirements
 
-- At least **8 characters**
-- Every new account must **change its password** on first login
-- After that, any signed-in user can change their password at `/admin/change-password` (or via ++cmd+k++ / ++ctrl+k++ → **Change password**)
-- Admins also have **Password** in the admin header and **Change password** / **Reset password** in **Admin → Users**
-
-On first login, set your new password before doing anything else on the wiki.
+- Minimum length of **8 characters**.
+- All new and reset accounts must set a new password upon first sign-in.
+- Signed-in users can change their password at `/admin/change-password` (or via <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> → **Change password**).
+- Administrators can also change their password directly via the **Password** button in the admin header or the **Password** column in **Admin → Users**.
 
 ## Signing out
 
-Click **Sign out** in the header.
+Click **Sign out** in the top-right header to end your current session.
 
-## Who needs an account?
+## Access summary
 
-| Task                       | Account required? |
-| -------------------------- | ----------------- |
-| Read pages (public wiki)   | No                |
-| Search                     | No                |
-| Create or edit pages       | Yes               |
-| Upload files               | Yes               |
-| View history (public wiki) | No                |
-| Restore revisions          | Yes               |
-| Admin dashboard            | Yes (admin role)  |
+| Action                     | Account required |
+| -------------------------- | ---------------- |
+| Read pages (public wiki)   | No               |
+| Search (public wiki)       | No               |
+| View history (public wiki) | No               |
+| Create or edit pages       | Yes              |
+| Upload files               | Yes              |
+| Restore revisions          | Yes              |
+| Access Admin dashboard     | Yes (Admin role) |
 
-## Too many login attempts
+## Rate limiting
 
-After several failed sign-in attempts, you'll be asked to wait before trying again (about 15 minutes). This is normal — wait it out, or double-check your username and password.
+Repeated failed sign-in attempts trigger temporary rate limiting (approximately 15 minutes). Wait for the cooldown window to expire before retrying.

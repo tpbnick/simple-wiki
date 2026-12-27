@@ -1,38 +1,40 @@
 # Search
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Search results](../assets/screenshots/search.png)
-_<strong>1.</strong> Header search bar & ++cmd+k++ quick jump · <strong>2.</strong> Full-text results with highlighted snippets._
+
+_<strong>1.</strong> Header search bar & <kbd>⌘K</kbd> quick jump · <strong>2.</strong> Full-text results with highlighted snippets._
 
 </div>
 
 ## Header search
 
-The search box in the header is the fastest way to find something:
+Use the search bar in the header for quick lookups:
 
-1. Press ++slash++ (or click the search bar) and type at least **three characters**
-2. Up to eight live suggestions appear
-3. Use ++up++ / ++down++ to move, ++enter++ to open, ++escape++ to close
-4. **View all results** opens the full search page
+1. Press <kbd>/</kbd> (or focus the search input) and enter at least **three characters**.
+2. Up to eight live suggestions appear.
+3. Navigate with <kbd>↑</kbd> / <kbd>↓</kbd>, press <kbd>Enter</kbd> to open a result, or press <kbd>Esc</kbd> to dismiss.
+4. Select **View all results** to open the full search page.
 
-## Command Palette (++cmd+k++ / ++ctrl+k++)
+## Command Palette
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Command Palette](../assets/screenshots/command-palette.png)
-_Search wiki pages, filter headings on the current page, or trigger navigation and theme commands without leaving the keyboard._
+
+_Search wiki pages, jump to headings on the current page, or run navigation and theme commands from the keyboard._
 
 </div>
 
-Press ++cmd+k++ (macOS) or ++ctrl+k++ (Windows/Linux) — or click the shortcut badge in the search bar — to jump straight to any page, section heading, or action.
+Press <kbd>⌘K</kbd> (macOS) or <kbd>Ctrl+K</kbd> (Windows/Linux) — or click the shortcut badge in the search bar — to search pages, jump to sections on the active article, or run quick actions.
 
-## Full results
+## Full-text search page
 
-Press ++enter++ in the header search, or go to `/search?q=your+query`.
+Press <kbd>Enter</kbd> in the header search bar or navigate to `/search?q=<query>` to view ranked full-text results with highlighted snippets.
 
-You'll see matching pages with highlighted snippets. If you're signed in and nothing matches, you can **Create "[query]"** to start a new page with that title.
+When signed in and no matching page exists, select **Create "[query]"** to start a new page with that title.
 
-## What's searchable
+## Indexed content
 
-Search covers articles and help pages, like the built-in `/wiki/help`. Just type the words you'd expect to find on the page.
+Full-text search indexes article and help namespaces (including `/wiki/help`).

@@ -1,52 +1,53 @@
 # Family trees
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Family tree editor](assets/screenshots/family-tree.png)
+
 _<strong>1.</strong> Pan/zoom canvas & Recenter button · <strong>2.</strong> Resizable Selected person inspector · <strong>3.</strong> Relationship actions (parent, spouse, child, remove)._
 
 </div>
 
-The Family Tree extension adds interactive genealogy trees you can embed in any article.
+The bundled Family Tree extension provides interactive genealogy diagrams that can be viewed standalone or embedded inside wiki articles.
 
-Anyone can **view** trees. Creating, editing, and deleting trees requires a signed-in account.
+Visitors can view trees when public read access is enabled. Creating, editing, and deleting trees requires an authenticated account.
 
-## Finding trees
+## Accessing family trees
 
-Go to `/family-tree`, click **Family trees** in the sidebar under **Explore**, or open **Admin → Extensions → Open**.
+Open `/family-tree`, select **Family trees** under **Explore** in the sidebar, or click **Open** in **Admin → Extensions**.
 
-| Action                    | Who             |
-| ------------------------- | --------------- |
-| Browse and open trees     | Everyone        |
-| **New tree** / **Delete** | Signed-in users |
+| Action                    | Access level        |
+| ------------------------- | ------------------- |
+| Browse and view trees     | Everyone            |
+| **New tree** / **Delete** | Authenticated users |
 
 ## Tree editor
 
-At `/family-tree/[slug]` you'll see a centered interactive canvas on the left and a full-height person inspector on the right.
+At `/family-tree/[slug]`, the workspace displays a centered interactive canvas alongside a full-height person inspector panel.
 
-### Sidebar — person details
+### Person inspector
 
-Select a person to edit:
+Select any person node to edit their details:
 
-- **Name** — supports `[[wiki links]]` to biography pages
+- **Name** — supports `[[wiki links]]` to link directly to biography pages
 - **Birth year** / **Death year**
-- **Photo** — upload an image
+- **Photo** — upload an image stored in `/uploads/`
 
-Drag the divider between the canvas and sidebar to resize. Your preferred width is saved in the browser.
+Drag the vertical divider between the canvas and inspector to resize the panel. Your width preference is saved per browser.
 
-### Canvas — relationships
+### Canvas controls & relationships
 
 - **Add child**, **Add spouse**, **Add parent**
-- **Link existing parent** — connect to someone already in the tree
-- **Remove** — remove the selected person
-- **Pan** — drag the canvas
+- **Link existing parent** — connect to an existing node in the tree
+- **Remove** — delete the selected person
+- **Pan** — click and drag on the canvas
 - **Zoom** — scroll wheel
 - **Recenter** — top-right crosshair button
-- Click a person to highlight their paternal line
+- Select a person to highlight their paternal lineage
 
-Click **Save** (or press ++cmd+s++ / ++ctrl+s++) when you're done. The editor warns you if you try to leave with unsaved changes. If someone else saved first, use **Reload latest** or **Overwrite with mine**.
+Click **Save** (or press <kbd>⌘S</kbd> / <kbd>Ctrl+S</kbd>) to persist changes. Unsaved edits trigger a leave-confirmation warning, and concurrent edits display the standard **Reload latest** / **Overwrite with mine** conflict banner.
 
-On phones, the person sidebar stacks under the canvas.
+On narrow mobile viewports, the person inspector stacks below the canvas.
 
 ## Embedding in articles
 
@@ -54,20 +55,10 @@ On phones, the person sidebar stacks under the canvas.
 {{FamilyTree|family=smith-family}}
 ```
 
-The slug matches the tree URL (`/family-tree/smith-family`).
+The `family` parameter matches the tree slug (`/family-tree/smith-family`).
 
-From the page editor, use the **Family tree** toolbar popover to insert an existing tree or create a new one inline.
-
-In the rendered article:
-
-- Readers can pan and zoom the embedded tree
-- Signed-in editors see an **Edit tree** link on the embed
+In the page editor, use the **Family tree** toolbar popover to insert an existing tree or create a new one inline. Embedded trees support interactive pan/zoom for readers and display an **Edit tree** link for authenticated editors.
 
 ## Disabling the extension
 
-**Admin → Extensions** → toggle Family Tree off. Routes return 404, embeds show a disabled notice, and the toolbar/sidebar items disappear.
-
-## Tips
-
-- Link person names to wiki articles with `[[wiki links]]`
-- Photos go to the same `/uploads/` folder as other wiki files
+Toggle **Family Tree** off in **Admin → Extensions**. When disabled, tree routes return `404`, embedded blocks display a disabled notice, and editor/sidebar links are hidden.

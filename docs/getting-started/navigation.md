@@ -1,9 +1,10 @@
 # Navigation
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
-![Header and sidebar navigation](../assets/screenshots/home.png)
-_<strong>1.</strong> Explore links & live table of contents · <strong>2.</strong> Header search & Command Palette (++cmd+k++ / ++ctrl+k++) · <strong>3.</strong> Edit & History actions · <strong>4.</strong> Reading settings & theme._
+![Header and sidebar navigation](../assets/screenshots/navigation.png)
+
+_<strong>1.</strong> Explore links & live table of contents · <strong>2.</strong> Header search & Command Palette (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) · <strong>3.</strong> Edit & History actions · <strong>4.</strong> Reading settings & theme._
 
 </div>
 
@@ -11,35 +12,36 @@ _<strong>1.</strong> Explore links & live table of contents · <strong>2.</stron
 
 The header stays at the top on every page.
 
-| Element                    | What it does                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Logo**                   | Opens your wiki's configured [homepage](../admin/index.md#homepage) (`/`)                         |
-| **Search**                 | Live suggestions after three characters; press ++slash++ to focus, ++enter++ for full results     |
-| **++cmd+k++ / ++ctrl+k++** | Opens the Command Palette to jump to pages, sections, or actions (hidden on touch/mobile devices) |
-| **New page**               | Create a page (signed-in users only)                                                              |
-| **Admin**                  | Direct link to the Admin dashboard (admins only)                                                  |
-| **Sign in / Sign out**     | Log in or out                                                                                     |
-| **Gear icon**              | Reading settings — Appearance (Light/Dark), Font, Text size, Width, Help, About                   |
+| Element                           | Function                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Logo**                          | Opens your wiki's configured [homepage](../admin/index.md#homepage) (`/`)                               |
+| **Search**                        | Live suggestions after three characters; press <kbd>/</kbd> to focus, <kbd>Enter</kbd> for full results |
+| <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Opens the Command Palette to jump to pages, sections, or actions (hidden on touch/mobile devices)       |
+| **New page**                      | Create a page (signed-in users only)                                                                    |
+| **Admin**                         | Direct link to the Admin dashboard (admins only)                                                        |
+| **Sign in / Sign out**            | Log in or out                                                                                           |
+| **Gear icon**                     | Reading settings — Appearance (Light/Dark), Font, Text size, Width, Help, About                         |
 
 ## Command Palette
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Command Palette](../assets/screenshots/command-palette.png)
-_Press ++cmd+k++ (macOS) or ++ctrl+k++ (Windows/Linux) from anywhere to search pages, jump to headings on the current page, or run quick actions._
+
+_Press <kbd>⌘K</kbd> (macOS) or <kbd>Ctrl+K</kbd> (Windows/Linux) from anywhere to search pages, jump to headings on the current page, or run quick actions._
 
 </div>
 
 ## Keyboard shortcuts
 
-| Shortcut               | Action                                              |
-| ---------------------- | --------------------------------------------------- |
-| ++cmd+k++ / ++ctrl+k++ | Open or close the Command Palette                   |
-| ++slash++              | Focus the header search bar                         |
-| ++e++                  | Edit the current article (signed-in users)          |
-| ++cmd+s++ / ++ctrl+s++ | Save while in the page editor or family tree editor |
-| ++cmd+b++ / ++ctrl+b++ | Wrap selection in **bold** (page editor)            |
-| ++cmd+i++ / ++ctrl+i++ | Wrap selection in _italic_ (page editor)            |
+| Shortcut                          | Action                                              |
+| --------------------------------- | --------------------------------------------------- |
+| <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Open or close the Command Palette                   |
+| <kbd>/</kbd>                      | Focus the header search bar                         |
+| <kbd>E</kbd>                      | Edit the current article (signed-in users)          |
+| <kbd>⌘S</kbd> / <kbd>Ctrl+S</kbd> | Save while in the page editor or family tree editor |
+| <kbd>⌘B</kbd> / <kbd>Ctrl+B</kbd> | Wrap selection in **bold** (page editor)            |
+| <kbd>⌘I</kbd> / <kbd>Ctrl+I</kbd> | Wrap selection in _italic_ (page editor)            |
 
 ## Sidebar (on articles only)
 
@@ -50,7 +52,7 @@ On the home page and wiki articles (`/` and `/wiki/...`), the left sidebar shows
 
 Toggle it with the menu button on desktop. On mobile, it opens as a slide-over drawer.
 
-## Pages worth bookmarking
+## Key URLs
 
 | Page           | URL                  |
 | -------------- | -------------------- |
@@ -66,4 +68,4 @@ Gear icon → **About** shows the wiki version, build date, and source commit.
 
 ## Skip link
 
-Press ++tab++ on page load to jump to the **Skip to content** link.
+Press <kbd>Tab</kbd> on page load to jump to the **Skip to content** link.

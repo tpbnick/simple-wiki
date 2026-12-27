@@ -4,5 +4,9 @@ node_modules
 coverage
 dist
 bun.lock
+docs/bun.lock
+docs/node_modules
+docs/.vitepress/cache
+docs/.vitepress/dist
 package-lock.json
 static/favicon/favicon.svg

@@ -14,7 +14,10 @@
     "lint": "eslint .",
     "test": "node node_modules/.bin/vitest run",
     "test:e2e": "playwright test",
-    "reset-password": "node scripts/reset-password.mjs"
+    "reset-password": "node scripts/reset-password.mjs",
+    "docs:dev": "npm --prefix docs run dev",
+    "docs:build": "npm --prefix docs run build",
+    "docs:preview": "npm --prefix docs run preview"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

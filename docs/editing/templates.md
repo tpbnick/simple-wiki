@@ -1,34 +1,34 @@
 # Templates
 
-Templates are reusable blocks you drop into articles — infoboxes, image galleries, callouts, and your own custom layouts.
+Templates are reusable content blocks embedded inside articles, including infoboxes, image galleries, callouts, and custom parameterized layouts.
 
 ## Built-in templates
 
 ### Infobox
 
-A summary box that floats to the right of the article text:
+Renders a structured summary panel aligned to the right of the article body:
 
 ```markdown
 {{Infobox|title=Ada Lovelace|Born=1815|Died=1852|Known for=Computing}}
 ```
 
-Click **Infobox** in the editor toolbar to open the visual editor. Pick **Basic**, **Person**, or **Country** for preset fields. You can upload an image and drag rows to reorder them.
+Select **Infobox** in the editor toolbar to open the visual builder, choose a preset (**Basic**, **Person**, or **Country**), upload a header image, and reorder fields by dragging.
 
 ### Image box
 
-A gallery with captions:
+Renders a multi-column image gallery with captions:
 
 ```markdown
 {{ImageBox|@img0=photo.jpg|@img0_cap=Front view|columns=2}}
 ```
 
-Use the **ImageBox** toolbar button. Upload images per slot, set captions and column count, and drag to reorder images.
+Select **Image box** in the editor toolbar to upload images per slot, add captions, configure the column count, and drag to reorder slots.
 
 ### Callouts
 
 ```markdown
-{{Note|Helpful context for the reader.}}
-{{Warning|Something to watch out for.}}
+{{Note|Additional context for readers.}}
+{{Warning|Important caveat or destructive action notice.}}
 ```
 
 ### Stub banner
@@ -37,26 +37,26 @@ Use the **ImageBox** toolbar button. Upload images per slot, set captions and co
 {{Stub}}
 ```
 
-Marks the article as incomplete.
+Displays a banner indicating the article is incomplete.
 
 ## Custom templates
 
-Make a page in the **template** namespace, then call it from any article:
+Create a page in the `Template` namespace and invoke it from any article:
 
 ```markdown
 {{Character|name=Alice|role=Editor}}
 ```
 
-Template body example (namespace: `template`, title: `Character`):
+Example template definition (namespace: `Template`, title: `Character`):
 
 ```markdown
 **Name:** {{{name}}}
 **Role:** {{{role}}}
 ```
 
-Placeholders use `{{{param_name}}}`.
+Parameter placeholders use triple braces: `{{{param_name}}}`.
 
-Manage them under **Admin → Templates** or at `/pages?ns=template`.
+Manage custom templates under **Admin → Templates** or at `/pages?ns=template`.
 
 ## Family tree embed
 
@@ -66,6 +66,6 @@ Manage them under **Admin → Templates** or at `/pages?ns=template`.
 
 See [Family trees](../family-trees.md).
 
-## Toolbar shortcuts
+## Toolbar integration
 
-The editor toolbar inserts the right syntax for Note, Warning, Infobox, ImageBox, and Family Tree at your cursor.
+The editor toolbar provides direct insertion controls for Note, Warning, Infobox, ImageBox, and Family Tree templates.
