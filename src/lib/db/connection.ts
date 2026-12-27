@@ -10,13 +10,14 @@ import { buildStatements, type Database, type Statements } from './statements.js
 import { HOME_CONTENT, HELP_CONTENT } from './defaults.js'
 import { migrateLegacyFtsMeta, runCoreMigrations, runExtensionMigrations } from './migrations.js'
 import { invalidatePageSlugCache } from './slug-cache.js'
-import { assertDatabaseAvailable } from './swap-lock.js'
+import { assertDatabaseAvailable, isDatabaseOperationInProgress } from './swap-lock.js'
 
 const UPLOAD_HASH_BATCH_SIZE = 25
 
 let database: Database | null = null
 let statements: Statements | null = null
 let extensionSchemasApplied = false
+let backfillTimer: ReturnType<typeof setImmediate> | null = null
 
 /** Resolved SQLite database file path. */
 export function resolveDatabasePath(): string {
@@ -28,9 +29,13 @@ function ensureDatabaseDirectory(): void {
 }
 
 /**
- * Closes and clears the database singleton. Intended for tests.
+ * Closes and clears the database singleton. Intended for tests and backup swaps.
  */
 export function resetDatabaseConnection(): void {
+  if (backfillTimer) {
+    clearImmediate(backfillTimer)
+    backfillTimer = null
+  }
   database?.close()
   database = null
   statements = null
@@ -38,9 +43,21 @@ export function resetDatabaseConnection(): void {
   invalidatePageSlugCache()
 }
 
-/** Flushes WAL pages into the main db file before a backup restore swap. */
+/** Flushes WAL pages into the main db file before a backup restore swap or shutdown. */
 export function checkpointDatabaseConnection(): void {
-  database?.pragma('wal_checkpoint(TRUNCATE)')
+  if (!database?.open) return
+  database.pragma('wal_checkpoint(TRUNCATE)')
+}
+
+/** Checkpoints WAL and closes SQLite cleanly on graceful process shutdown. */
+export function closeDatabaseConnection(): void {
+  try {
+    checkpointDatabaseConnection()
+  } catch (error) {
+    console.warn('[db] WAL checkpoint failed on shutdown:', error)
+  } finally {
+    resetDatabaseConnection()
+  }
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -64,10 +81,15 @@ function scheduleUploadHashBackfill(db: Database): void {
   let index = 0
 
   const processBatch = () => {
+    backfillTimer = null
+    if (db !== database || !db.open || isDatabaseOperationInProgress()) return
+
     const batch = pending.slice(index, index + UPLOAD_HASH_BATCH_SIZE)
     index += UPLOAD_HASH_BATCH_SIZE
 
     for (const { filename } of batch) {
+      if (db !== database || !db.open || isDatabaseOperationInProgress()) return
+
       const filePath = resolveUploadPath(filename)
       if (!filePath) continue
 
@@ -82,17 +104,17 @@ function scheduleUploadHashBackfill(db: Database): void {
       try {
         updateHash.run(hash, filename)
       } catch (error) {
-        if (isUniqueConstraintError(error)) continue
+        if (isUniqueConstraintError(error) || !db.open) continue
         throw error
       }
     }
 
-    if (index < pending.length) {
-      setImmediate(processBatch)
+    if (index < pending.length && db === database && db.open) {
+      backfillTimer = setImmediate(processBatch)
     }
   }
 
-  setImmediate(processBatch)
+  backfillTimer = setImmediate(processBatch)
 }
 
 function ensureHelpPage(preparedStatements: Statements) {
@@ -142,11 +164,13 @@ function ensureHomePage(preparedStatements: Statements) {
 }
 
 /** Applies extension SQL schemas once per process after extensions are loaded. */
-export function applyExtensionSchemas(extensions: WikiExtension[]) {
+export function applyExtensionSchemas(
+  extensions: WikiExtension[],
+  options?: { duringImport?: boolean }
+) {
   if (extensionSchemasApplied) return
-  extensionSchemasApplied = true
 
-  const { db } = openDatabase()
+  const { db } = openDatabase(options)
   for (const extension of extensions) {
     if (extension.schema) {
       // Extension authors must use IF NOT EXISTS — schemas may run again after restore.
@@ -154,15 +178,16 @@ export function applyExtensionSchemas(extensions: WikiExtension[]) {
     }
   }
   runExtensionMigrations(db, extensions)
+  extensionSchemasApplied = true
 }
 
 /** Returns the shared database connection, opening it on first use. */
 export function openDatabase(options?: { duringImport?: boolean }) {
-  if (database && statements) return { db: database, statements }
-
   if (!options?.duringImport) {
     assertDatabaseAvailable()
   }
+
+  if (database && statements) return { db: database, statements }
 
   ensureDatabaseDirectory()
   const dbPath = resolveDatabasePath()

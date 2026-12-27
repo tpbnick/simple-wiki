@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Upload, X, ImageIcon, GripVertical, Plus } from 'lucide-svelte'
+import { Upload, X, ImageIcon, GripVertical, Plus, Loader2 } from 'lucide-svelte'
 import {
   createImageBoxItem,
   imageFilename,
@@ -27,6 +27,7 @@ let {
 
 let draggedIndex = $state<number | null>(null)
 let dropIndex = $state<number | null>(null)
+let dragAllowedIndex = $state<number | null>(null)
 
 function updateItem(index: number, item: ImageBoxItem) {
   const images = data.images.map((existing, itemIndex) => (itemIndex === index ? item : existing))
@@ -60,6 +61,10 @@ function itemKey(item: ImageBoxItem, index: number): string {
 }
 
 function handleDragStart(index: number, event: DragEvent) {
+  if (dragAllowedIndex !== index) {
+    event.preventDefault()
+    return
+  }
   draggedIndex = index
   dropIndex = index
   event.dataTransfer?.setData('text/plain', String(index))
@@ -67,22 +72,25 @@ function handleDragStart(index: number, event: DragEvent) {
 }
 
 function handleDragOver(index: number, event: DragEvent) {
+  if (draggedIndex === null) return
   event.preventDefault()
   dropIndex = index
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
 function handleDrop(index: number, event: DragEvent) {
-  event.preventDefault()
   if (draggedIndex === null) return
+  event.preventDefault()
   moveItem(draggedIndex, index)
   draggedIndex = null
   dropIndex = null
+  dragAllowedIndex = null
 }
 
 function handleDragEnd() {
   draggedIndex = null
   dropIndex = null
+  dragAllowedIndex = null
 }
 
 function parseColumnsInput(value: string): number {
@@ -91,17 +99,17 @@ function parseColumnsInput(value: string): number {
   return Math.min(4, Math.max(1, parsed))
 }
 
-function resizeCaptionField(node: HTMLTextAreaElement) {
-  const resize = () => {
-    node.style.height = 'auto'
-    node.style.height = `${node.scrollHeight}px`
-  }
+function resizeCaptionField(caption: string) {
+  return (node: HTMLTextAreaElement) => {
+    void caption
+    const resize = () => {
+      node.style.height = 'auto'
+      node.style.height = `${node.scrollHeight}px`
+    }
 
-  resize()
-  node.addEventListener('input', resize)
-  return {
-    update: resize,
-    destroy() {
+    resize()
+    node.addEventListener('input', resize)
+    return () => {
       node.removeEventListener('input', resize)
     }
   }
@@ -132,14 +140,19 @@ function handleCaptionKeydown(
 }
 </script>
 
+<svelte:window
+  onpointerup={() => (dragAllowedIndex = null)}
+  onpointercancel={() => (dragAllowedIndex = null)}
+/>
+
 <section class="wiki-imagebox-editor not-prose" aria-label="Image box editor">
   <div class="imagebox-editor-header">
     <span class="imagebox-editor-title">Image box</span>
-    <label class="imagebox-editor-columns" for="imagebox-columns">
+    <label class="imagebox-editor-columns" for="imagebox-columns-{data.id}">
       <span>Per row</span>
       <input
-        id="imagebox-columns"
-        name="imagebox-columns"
+        id="imagebox-columns-{data.id}"
+        name="imagebox-columns-{data.id}"
         type="number"
         min="1"
         max="4"
@@ -156,21 +169,40 @@ function handleCaptionKeydown(
   <ul class="imagebox-editor-list">
     {#each data.images as item, index (itemKey(item, index))}
       <li
-        class="imagebox-editor-item"
-        class:imagebox-item-dragging={draggedIndex === index}
-        class:imagebox-item-drop-target={dropIndex === index &&
-          draggedIndex !== null &&
-          draggedIndex !== index}
-        draggable={data.images.length > 1}
+        class={[
+          'imagebox-editor-item',
+          draggedIndex === index && 'imagebox-item-dragging',
+          dropIndex === index &&
+            draggedIndex !== null &&
+            draggedIndex !== index &&
+            'imagebox-item-drop-target'
+        ]}
+        draggable={data.images.length > 1 && dragAllowedIndex === index}
         ondragstart={(event) => handleDragStart(index, event)}
         ondragover={(event) => handleDragOver(index, event)}
         ondrop={(event) => handleDrop(index, event)}
         ondragend={handleDragEnd}
       >
         {#if data.images.length > 1}
-          <span class="imagebox-drag-handle" aria-hidden="true" title="Drag to reorder">
+          <button
+            type="button"
+            class="imagebox-drag-handle"
+            title="Drag to reorder (or use Arrow Up/Down)"
+            aria-label="Reorder image {index + 1} (Arrow Up or Down)"
+            onpointerdown={() => (dragAllowedIndex = index)}
+            onpointerup={() => (dragAllowedIndex = null)}
+            onkeydown={(e) => {
+              if (e.key === 'ArrowUp' && index > 0) {
+                e.preventDefault()
+                moveItem(index, index - 1)
+              } else if (e.key === 'ArrowDown' && index < data.images.length - 1) {
+                e.preventDefault()
+                moveItem(index, index + 1)
+              }
+            }}
+          >
             <GripVertical size={14} />
-          </span>
+          </button>
         {/if}
 
         <div class="imagebox-editor-thumb">
@@ -181,7 +213,10 @@ function handleCaptionKeydown(
             class="hidden"
             accept="image/*"
             disabled={uploading && uploadingItemIndex === index}
-            onchange={(event) => onupload(event.currentTarget.files, index)}
+            onchange={(event) => {
+              onupload(event.currentTarget.files, index)
+              event.currentTarget.value = ''
+            }}
           />
 
           {#if item.image}
@@ -217,7 +252,7 @@ function handleCaptionKeydown(
             aria-label="Caption for item {index + 1}"
             class="imagebox-editor-input imagebox-editor-caption"
             rows={2}
-            use:resizeCaptionField
+            {@attach resizeCaptionField(item.caption)}
             oninput={(event) => updateItem(index, { ...item, caption: event.currentTarget.value })}
             onkeydown={(event) => handleCaptionKeydown(index, item, event)}></textarea>
 
@@ -228,7 +263,7 @@ function handleCaptionKeydown(
               aria-disabled={uploading && uploadingItemIndex === index}
             >
               {#if uploading && uploadingItemIndex === index}
-                <span class="loading loading-spinner loading-xs"></span>
+                <Loader2 size={13} class="animate-spin" />
               {:else}
                 <Upload size={14} />
               {/if}

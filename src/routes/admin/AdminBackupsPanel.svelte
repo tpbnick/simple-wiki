@@ -1,7 +1,9 @@
 <script lang="ts">
-import { invalidateAll } from '$app/navigation'
-import { Download, FileText, Upload } from 'lucide-svelte'
+import { refreshAll } from '$app/navigation'
+import { AlertTriangle, Download, FileText, Upload } from 'lucide-svelte'
 import { formatDateTime } from '$lib/format.js'
+import ConfirmDialog from '$lib/components/ConfirmDialog.svelte'
+import UiCheckbox from '$lib/components/UiCheckbox.svelte'
 
 let {
   wikiName,
@@ -31,9 +33,18 @@ const warnLargeUploads = $derived(
 )
 let includeMarkdownInBackup = $state(false)
 let restoreUploadsOnImport = $state(false)
-let overwriteDatabaseOnImport = $state(false)
+let acknowledgedOverwrite = $state(false)
+let selectedFile = $state<File | null>(null)
+let confirmModalOpen = $state(false)
+let confirmPhrase = $state('')
 let importLoading = $state(false)
 let importError = $state('')
+let dialogError = $state('')
+
+const CONFIRM_PHRASE = 'I understand'
+const isConfirmPhraseValid = $derived(
+  confirmPhrase.trim().toLowerCase() === CONFIRM_PHRASE.toLowerCase()
+)
 let importSuccess = $state<{
   wikiName: string
   wikiVersion: string
@@ -52,17 +63,50 @@ const backupDownloadUrl = $derived.by(() => {
   return query ? `/api/admin/backup?${query}` : '/api/admin/backup'
 })
 
-async function submitImport() {
+function handleFileChange(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  selectedFile = input.files?.[0] ?? null
   importError = ''
+}
+
+function openConfirmDialog() {
+  importError = ''
+  dialogError = ''
   importSuccess = null
   importWarnings = []
-  const file = importInput?.files?.[0]
+  const file = selectedFile ?? importInput?.files?.[0] ?? null
   if (!file) {
     importError = 'Choose a backup zip file first'
     return
   }
-  if (!overwriteDatabaseOnImport) {
-    importError = 'Check “Fully overwrite existing database” to confirm this import'
+  if (!acknowledgedOverwrite) {
+    importError = 'Confirm that you understand importing will replace the current database'
+    return
+  }
+  selectedFile = file
+  confirmPhrase = ''
+  confirmModalOpen = true
+}
+
+function closeConfirmDialog() {
+  if (importLoading) return
+  confirmModalOpen = false
+  confirmPhrase = ''
+  dialogError = ''
+}
+
+async function submitImport() {
+  dialogError = ''
+  importError = ''
+  importSuccess = null
+  importWarnings = []
+  const file = selectedFile ?? importInput?.files?.[0] ?? null
+  if (!file) {
+    dialogError = 'Choose a backup zip file first'
+    return
+  }
+  if (!acknowledgedOverwrite || !isConfirmPhraseValid) {
+    dialogError = `Type “${CONFIRM_PHRASE}” to confirm replacing the database`
     return
   }
 
@@ -79,7 +123,7 @@ async function submitImport() {
       : { message: await res.text().catch(() => '') }
     if (!res.ok) {
       const raw = payload.error ?? payload.message ?? 'Import failed'
-      importError =
+      dialogError =
         res.status === 413 ||
         (typeof raw === 'string' &&
           (raw.includes('BODY_SIZE_LIMIT') || raw.includes('Content-length')))
@@ -91,9 +135,14 @@ async function submitImport() {
     }
     importSuccess = payload.manifest
     importWarnings = Array.isArray(payload.warnings) ? payload.warnings : []
-    overwriteDatabaseOnImport = false
+    acknowledgedOverwrite = false
+    selectedFile = null
+    confirmModalOpen = false
+    confirmPhrase = ''
     if (importInput) importInput.value = ''
-    await invalidateAll()
+    await refreshAll()
+  } catch {
+    dialogError = 'Network error while uploading backup'
   } finally {
     importLoading = false
   }
@@ -122,17 +171,12 @@ async function submitImport() {
       <dd class="font-medium">{appVersion}</dd>
     </dl>
     <div class="space-y-3 mb-5">
-      <label class="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          bind:checked={includeUploadsInBackup}
-          class="checkbox checkbox-sm mt-0.5"
-        />
+      <label class="flex items-start gap-2.5 text-sm cursor-pointer">
+        <UiCheckbox bind:checked={includeUploadsInBackup} />
         <span class="text-base-content/70">
-          Include uploaded files ({uploadCount} on disk
-          {#if uploadCount > 0}
-            , {uploadsSizeLabel}
-          {/if})
+          Include uploaded files ({uploadCount} on disk{uploadCount > 0
+            ? `, ${uploadsSizeLabel}`
+            : ''})
         </span>
       </label>
       {#if warnLargeUploads}
@@ -141,21 +185,17 @@ async function submitImport() {
           the wiki unavailable — prefer exporting without uploads if you only need the database.
         </p>
       {/if}
-      <label class="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          bind:checked={includeMarkdownInBackup}
-          class="checkbox checkbox-sm mt-0.5"
-        />
+      <label class="flex items-start gap-2.5 text-sm cursor-pointer">
+        <UiCheckbox bind:checked={includeMarkdownInBackup} />
         <span class="text-base-content/70">
           <span class="inline-flex items-center gap-1.5">
             <FileText size={13} class="text-base-content/45" />
             Include markdown folder ({pageCount} pages)
           </span>
           <span class="block text-xs text-base-content/45 mt-0.5">
-            Exports raw page content under <code class="font-mono bg-base-200 px-1 rounded"
-              >markdown/</code
-            > with YAML frontmatter.
+            Exports raw page content under <code class="font-mono bg-base-200 px-1 rounded">
+              markdown/
+            </code> with YAML frontmatter.
           </span>
         </span>
       </label>
@@ -178,14 +218,16 @@ async function submitImport() {
       <div>
         <h2 class="font-semibold text-base-content">Import backup</h2>
         <p class="text-sm text-base-content/60 mt-1">
-          Restores wiki content from a backup zip. The database is only replaced when you explicitly
-          confirm full overwrite below. Uploaded files can be merged separately.
+          Restores your wiki from a backup zip, replacing the live database. Uploaded files can be
+          merged optionally.
         </p>
       </div>
     </div>
 
     {#if importSuccess}
-      <div class="alert alert-success mb-4 text-sm">
+      <div
+        class="rounded-lg border border-success/35 bg-success/10 px-3.5 py-2.5 mb-4 text-sm text-base-content"
+      >
         <p>
           Backup imported from <strong>{importSuccess.wikiName}</strong> (app {importSuccess.wikiVersion}).
         </p>
@@ -202,7 +244,9 @@ async function submitImport() {
     {/if}
 
     {#if importWarnings.length > 0}
-      <div class="alert alert-warning mb-4 text-sm">
+      <div
+        class="rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5 mb-4 text-sm text-base-content"
+      >
         {#each importWarnings as warning}
           <p>{warning}</p>
         {/each}
@@ -218,54 +262,51 @@ async function submitImport() {
         <span class="font-medium text-base-content/70">Backup zip</span>
         <input
           bind:this={importInput}
+          onchange={handleFileChange}
           type="file"
           accept=".zip,application/zip"
-          class="file-input file-input-bordered file-input-sm w-full max-w-md"
+          class="block w-full max-w-md rounded-lg border border-base-300 bg-base-100 text-sm text-base-content
+                 file:mr-3 file:h-9 file:border-0 file:border-r file:border-base-300 file:bg-base-200
+                 file:px-3 file:text-xs file:font-medium file:text-base-content file:cursor-pointer
+                 hover:file:bg-base-300/70 focus:outline-none focus:ring-2 focus:ring-primary/20
+                 focus:border-primary transition-colors"
         />
       </label>
-      <label class="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          bind:checked={restoreUploadsOnImport}
-          class="checkbox checkbox-sm mt-0.5"
-        />
+      <label class="flex items-start gap-2.5 text-sm cursor-pointer">
+        <UiCheckbox bind:checked={restoreUploadsOnImport} />
         <span class="text-base-content/70">
-          Restore uploaded files from backup (overwrites matching files; keeps uploads not in the
-          zip)
-        </span>
-      </label>
-      <label class="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          bind:checked={overwriteDatabaseOnImport}
-          class="checkbox checkbox-sm mt-0.5 checkbox-warning"
-        />
-        <span class="text-base-content/70">
-          <span class="font-medium text-base-content">Fully overwrite existing database</span>
-          <span class="block text-xs text-base-content/55 mt-1">
-            Replaces the entire live <code class="font-mono bg-base-200 px-1 rounded">wiki.db</code>
-            with the backup. All current pages, users, revisions, and settings in the existing database
-            are permanently deleted and cannot be recovered except from another backup.
+          <span>Restore uploaded files from backup</span>
+          <span class="block text-xs text-base-content/45 mt-0.5">
+            Overwrites matching files; keeps uploads not in the zip.
           </span>
         </span>
       </label>
-      {#if overwriteDatabaseOnImport}
-        <div class="alert alert-warning text-sm py-2">
+      <div class="rounded-lg border border-warning/35 bg-warning/10 p-3.5 space-y-2.5">
+        <div class="flex items-start gap-2.5 text-xs text-base-content/80 leading-relaxed">
+          <AlertTriangle size={15} class="text-warning shrink-0 mt-0.5" />
           <p>
-            Import will <strong>fully delete</strong> the current wiki database and replace it with
-            the backup.
-            {#if restoreUploadsOnImport}
-              Matching uploaded files will also be overwritten.
-            {/if}
+            Importing replaces the entire live <code
+              class="font-mono bg-base-100/70 px-1 py-0.5 rounded"
+            >
+              wiki.db
+            </code>, permanently overwriting all current pages, users, revisions, and settings.
           </p>
         </div>
-      {/if}
+        <label
+          class="flex items-start gap-2.5 text-sm cursor-pointer border-t border-warning/20 pt-2.5"
+        >
+          <UiCheckbox bind:checked={acknowledgedOverwrite} variant="warning" />
+          <span class="font-medium text-base-content">
+            I understand this will permanently replace the current database
+          </span>
+        </label>
+      </div>
       <button
         type="button"
-        onclick={submitImport}
-        disabled={importLoading || !overwriteDatabaseOnImport}
+        onclick={openConfirmDialog}
+        disabled={importLoading || !selectedFile || !acknowledgedOverwrite}
         class="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium
-               bg-warning text-warning-content hover:bg-warning/90 transition-colors disabled:opacity-50"
+               bg-error text-error-content hover:bg-error/90 transition-colors disabled:opacity-45"
       >
         <Upload size={14} />
         {importLoading ? 'Importing…' : 'Import backup'}
@@ -273,3 +314,69 @@ async function submitImport() {
     </div>
   </section>
 </div>
+
+<ConfirmDialog
+  open={confirmModalOpen}
+  title="Have you made a backup first?"
+  titleId="confirm-backup-import-title"
+  maxWidthClass="max-w-md"
+  error={dialogError}
+  loading={importLoading}
+  onClose={closeConfirmDialog}
+>
+  <div class="space-y-3">
+    <p>
+      Restoring <strong class="text-base-content break-all">{selectedFile?.name}</strong> will
+      permanently wipe and replace the current wiki database.{#if restoreUploadsOnImport}
+        Matching uploaded files will also be overwritten.{/if}
+    </p>
+    <div
+      class="flex items-center justify-between gap-2 rounded-lg border border-base-300 bg-base-200/60 px-3 py-2 text-xs"
+    >
+      <span class="text-base-content/75">Need a safety copy first?</span>
+      <a
+        href="/api/admin/backup"
+        class="inline-flex items-center gap-1 font-medium text-primary hover:underline shrink-0"
+      >
+        <Download size={12} />
+        Download backup
+      </a>
+    </div>
+    <label class="block space-y-1.5 pt-1">
+      <span class="block text-xs font-medium text-base-content/75">
+        Type <code class="font-mono bg-base-200 px-1.5 py-0.5 rounded text-base-content">
+          {CONFIRM_PHRASE}
+        </code> to confirm
+      </span>
+      <input
+        type="text"
+        bind:value={confirmPhrase}
+        placeholder={CONFIRM_PHRASE}
+        autocomplete="off"
+        spellcheck="false"
+        disabled={importLoading}
+        onkeydown={(event) => {
+          if (event.key === 'Enter' && isConfirmPhraseValid && !importLoading) {
+            event.preventDefault()
+            void submitImport()
+          }
+        }}
+        class="w-full h-9 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content
+               focus:outline-none focus:ring-2 focus:ring-error/25 focus:border-error
+               placeholder:text-base-content/35 disabled:opacity-50"
+      />
+    </label>
+  </div>
+
+  {#snippet actions()}
+    <button
+      type="button"
+      onclick={submitImport}
+      disabled={importLoading || !isConfirmPhraseValid}
+      class="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-sm font-medium
+             bg-error text-error-content hover:bg-error/90 transition-colors disabled:opacity-45"
+    >
+      {importLoading ? 'Importing…' : 'Replace database'}
+    </button>
+  {/snippet}
+</ConfirmDialog>

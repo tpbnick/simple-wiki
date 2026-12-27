@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 
+FROM oven/bun:1.3.1-alpine AS bun
+
 # ── Build ─────────────────────────────────────────────────
-FROM node:22-bookworm-slim AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ curl ca-certificates unzip \
-  && curl -fsSL https://bun.sh/install | bash \
-  && ln -sf /root/.bun/bin/bun /usr/local/bin/bun \
-  && rm -rf /var/lib/apt/lists/*
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+
+RUN apk add --no-cache python3 make g++
 
 COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile --ignore-scripts \
@@ -21,28 +21,31 @@ ARG GIT_COMMIT=unknown
 ARG GIT_COMMIT_DATE=
 ENV GIT_COMMIT=$GIT_COMMIT
 ENV GIT_COMMIT_DATE=$GIT_COMMIT_DATE
-RUN bun node_modules/@sveltejs/kit/svelte-kit.js sync && bun run build
+RUN bun node_modules/@sveltejs/kit/svelte-kit.js sync \
+  && bun run build \
+  && npm prune --omit=dev \
+  && rm -rf \
+    node_modules/better-sqlite3/deps \
+    node_modules/better-sqlite3/src \
+    node_modules/better-sqlite3/build/Release/obj.target \
+  && find build -name '*.map' -delete
 
 # ── Production ────────────────────────────────────────────
-FROM node:22-bookworm-slim AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ gosu \
-  && rm -rf /var/lib/apt/lists/* \
+RUN apk add --no-cache su-exec shadow \
   && groupadd --system wiki \
-  && useradd --system --gid wiki -d /app -s /usr/sbin/nologin wiki
+  && useradd --system --gid wiki -d /app -s /sbin/nologin wiki
 
-COPY --from=builder /app/package.json /app/bun.lock* ./
+COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/build ./build
 COPY server/start.mjs ./server/start.mjs
 COPY scripts/reset-password.mjs ./scripts/reset-password.mjs
 
-RUN npm prune --omit=dev \
-  && npm rebuild better-sqlite3 \
-  && mkdir -p /data /uploads \
-  && chown -R wiki:wiki /app /data /uploads
+RUN mkdir -p /data /uploads \
+  && chown -R wiki:wiki /data /uploads
 
 RUN <<'SH'
 cat >/entrypoint.sh <<'EOF'
@@ -74,15 +77,15 @@ if [ -n "${PUID:-}" ] || [ -n "${PGID:-}" ]; then
   if id wiki >/dev/null 2>&1; then
     usermod -o -u "$PUID" -g wiki wiki
   else
-    useradd -o -u "$PUID" -g wiki -d /app -s /usr/sbin/nologin wiki
+    useradd -o -u "$PUID" -g wiki -d /app -s /sbin/nologin wiki
   fi
 
-  chown -R "$PUID:$PGID" /data /uploads /app
-  exec gosu wiki "$@"
+  chown -R "$PUID:$PGID" /data /uploads
+  exec su-exec wiki "$@"
 fi
 
-chown -R wiki:wiki /data /uploads /app
-exec gosu wiki "$@"
+chown -R wiki:wiki /data /uploads
+exec su-exec wiki "$@"
 EOF
 chmod +x /entrypoint.sh
 SH

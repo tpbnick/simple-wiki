@@ -9,6 +9,7 @@ import {
 import { slugify } from '$lib/slug.js'
 
 export const MAX_PAGE_CONTENT_BYTES = 2 * 1024 * 1024
+const VALID_SLUG_PATTERN = /^[a-z0-9_-]{1,128}$/i
 
 export type PageSaveFields = {
   title: string
@@ -81,7 +82,11 @@ export function persistWikiPage(options: {
     }
   }
 
-  const slug = options.routeSlug === 'new' ? slugify(options.fields.title) : options.routeSlug
+  const isCreateRoute = options.routeSlug === 'new'
+  const rawSlug = isCreateRoute
+    ? slugify(options.fields.title).slice(0, 128).replace(/-+$/, '')
+    : options.routeSlug
+  const slug = rawSlug
 
   if (!slug) {
     return {
@@ -92,8 +97,28 @@ export function persistWikiPage(options: {
     }
   }
 
-  if (options.routeSlug === 'new') {
-    const existing = getPage(slug)
+  if (slug.toLowerCase() === 'new') {
+    return {
+      ok: false,
+      type: 'validation',
+      status: 422,
+      message: '"new" is a reserved page slug. Choose a different title.'
+    }
+  }
+
+  const existing = getPage(slug)
+
+  if (!existing && !VALID_SLUG_PATTERN.test(slug)) {
+    return {
+      ok: false,
+      type: 'validation',
+      status: 422,
+      message:
+        'Page slug must use only letters, numbers, hyphens, and underscores (1–128 characters)'
+    }
+  }
+
+  if (isCreateRoute) {
     if (existing) {
       return {
         ok: false,
@@ -105,7 +130,6 @@ export function persistWikiPage(options: {
     }
   }
 
-  const existing = getPage(slug)
   if (existing && options.requireExpectedUpdatedWhenExisting && !options.fields.expectedUpdatedAt) {
     return {
       ok: false,
@@ -122,7 +146,8 @@ export function persistWikiPage(options: {
       options.fields.content,
       options.fields.namespace,
       options.fields.summary,
-      options.fields.expectedUpdatedAt
+      options.fields.expectedUpdatedAt,
+      { createOnly: isCreateRoute }
     )
     return { ok: true, slug, page }
   } catch (error) {

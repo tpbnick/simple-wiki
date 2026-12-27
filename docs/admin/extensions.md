@@ -3,7 +3,7 @@
 <div class="screenshot" markdown>
 
 ![Admin — Extensions tab](../assets/screenshots/admin-extensions.png)
-_Enable or disable bundled extensions._
+_<strong>1.</strong> Instant On / Off switch · <strong>2.</strong> Open extension management page._
 
 </div>
 

@@ -3,12 +3,15 @@ import { enhance } from '$app/forms'
 import { Check, Copy, KeyRound, Search, Shield, Trash2, UserPlus, Users } from 'lucide-svelte'
 import { copyTextToClipboard } from '$lib/clipboard.js'
 import { formatDateTime, formatTimeAgo, toDatetimeAttr } from '$lib/format.js'
+import ConfirmDialog from '$lib/components/ConfirmDialog.svelte'
+import UiCheckbox from '$lib/components/UiCheckbox.svelte'
 import type { ActionData } from './$types'
 
 let {
   users,
   currentUserId = null,
-  form
+  form,
+  onOpenChangePassword
 }: {
   users: Array<{
     id: number
@@ -19,10 +22,14 @@ let {
   }>
   currentUserId?: number | null
   form: ActionData
+  onOpenChangePassword: () => void
 } = $props()
 
 let filter = $state('')
-let copiedPassword = $state(false)
+let newUserIsAdmin = $state(false)
+let deleteUserTarget = $state<{ id: number; username: string } | null>(null)
+let resetPasswordTarget = $state<{ id: number; username: string } | null>(null)
+let copiedKey = $state<'created' | 'reset' | null>(null)
 let copyFailed = $state(false)
 
 const filtered = $derived(
@@ -36,16 +43,16 @@ function userInitial(username: string): string {
   return username.slice(0, 1).toUpperCase()
 }
 
-async function copyPassword(password: string) {
+async function copyPassword(password: string, key: 'created' | 'reset') {
   copyFailed = false
   const ok = await copyTextToClipboard(password)
   if (!ok) {
     copyFailed = true
     return
   }
-  copiedPassword = true
+  copiedKey = key
   setTimeout(() => {
-    copiedPassword = false
+    if (copiedKey === key) copiedKey = null
   }, 2000)
 }
 </script>
@@ -65,24 +72,24 @@ async function copyPassword(password: string) {
     </div>
 
     {#if form?.userCreated}
-      <div class="rounded-lg border border-success/30 bg-success/10 p-4 mb-4 text-sm">
-        <p class="font-medium text-success-content">
-          Created <strong>{form.userCreated.username}</strong>
+      <div class="rounded-lg border border-success/35 bg-success/10 p-4 mb-4 text-sm">
+        <p class="font-medium text-base-content">
+          Created <strong>{form.userCreated.username}</strong> — one-time password:
         </p>
         <div class="mt-2 flex items-center gap-2">
           <code
-            class="flex-1 font-mono text-xs bg-base-100/80 px-2 py-1.5 rounded border border-base-200 break-all"
+            class="flex-1 font-mono text-xs bg-base-100/80 text-base-content px-2.5 py-1.5 rounded border border-base-300 break-all select-all"
           >
             {form.userCreated.password}
           </code>
           <button
             type="button"
-            onclick={() => copyPassword(form!.userCreated!.password)}
+            onclick={() => copyPassword(form!.userCreated!.password, 'created')}
             class="w-8 h-8 flex items-center justify-center rounded-md border border-base-200 bg-base-100
                    hover:bg-base-200 text-base-content/60 hover:text-base-content transition-colors shrink-0"
             title="Copy password"
           >
-            {#if copiedPassword}
+            {#if copiedKey === 'created'}
               <Check size={14} class="text-success" />
             {:else}
               <Copy size={14} />
@@ -104,7 +111,17 @@ async function copyPassword(password: string) {
       <p class="text-error text-sm mb-4" role="alert">{form.userError}</p>
     {/if}
 
-    <form method="POST" action="?/createUser" use:enhance class="space-y-4">
+    <form
+      method="POST"
+      action="?/createUser&tab=users"
+      {@attach enhance(() => {
+        return async ({ result, update }) => {
+          await update({ navigate: false })
+          if (result.type === 'success') newUserIsAdmin = false
+        }
+      })}
+      class="space-y-4"
+    >
       <label class="flex flex-col gap-1.5 text-sm">
         <span class="font-medium text-base-content/70">Username</span>
         <input
@@ -113,19 +130,19 @@ async function copyPassword(password: string) {
           required
           minlength="2"
           maxlength="32"
-          pattern="[A-Za-z0-9_-]+"
+          pattern="[A-Za-z0-9_\-]+"
           class="h-9 px-3 rounded-lg border border-base-300 bg-base-100
                  focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
           placeholder="editor"
         />
       </label>
-      <label class="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="isAdmin" class="checkbox checkbox-sm mt-0.5" />
+      <label class="flex items-start gap-2.5 text-sm cursor-pointer">
+        <UiCheckbox name="isAdmin" bind:checked={newUserIsAdmin} />
         <span class="text-base-content/70">
           Grant admin access
-          <span class="block text-xs text-base-content/45 mt-0.5"
-            >Can manage pages, files, users, and backups.</span
-          >
+          <span class="block text-xs text-base-content/45 mt-0.5">
+            Can manage pages, files, users, and backups.
+          </span>
         </span>
       </label>
       <button
@@ -140,6 +157,43 @@ async function copyPassword(password: string) {
   </section>
 
   <section>
+    {#if form && 'passwordReset' in form && form.passwordReset}
+      <div class="rounded-xl border border-success/35 bg-success/10 p-4 mb-4 text-sm">
+        <p class="font-medium text-base-content">
+          Reset password for <strong>{form.passwordReset.username}</strong> — new one-time password:
+        </p>
+        <div class="mt-2 flex items-center gap-2 max-w-md">
+          <code
+            class="flex-1 font-mono text-xs bg-base-100/80 text-base-content px-2.5 py-1.5 rounded border border-base-300 break-all select-all"
+          >
+            {form.passwordReset.password}
+          </code>
+          <button
+            type="button"
+            onclick={() => copyPassword(form!.passwordReset!.password, 'reset')}
+            class="w-8 h-8 flex items-center justify-center rounded-md border border-base-200 bg-base-100
+                   hover:bg-base-200 text-base-content/60 hover:text-base-content transition-colors shrink-0"
+            title="Copy password"
+          >
+            {#if copiedKey === 'reset'}
+              <Check size={14} class="text-success" />
+            {:else}
+              <Copy size={14} />
+            {/if}
+          </button>
+        </div>
+        {#if copyFailed}
+          <p class="text-xs mt-2 text-warning">
+            Clipboard unavailable — select the password above and copy manually.
+          </p>
+        {/if}
+        <p class="text-xs mt-2 text-base-content/55">
+          All active sessions for {form.passwordReset.username} were signed out. They must change this
+          password on next login.
+        </p>
+      </div>
+    {/if}
+
     <div class="flex flex-wrap items-center gap-3 mb-4">
       <div class="relative flex-1 min-w-[12rem] max-w-xs">
         <Search
@@ -181,24 +235,34 @@ async function copyPassword(password: string) {
           <tr class="bg-base-200/60 border-b border-base-200">
             <th
               class="text-left px-4 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-              >User</th
             >
+              User
+            </th>
             <th
               class="text-left px-3 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-              >Role</th
             >
+              Role
+            </th>
             <th
               class="text-left px-3 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-              >Status</th
             >
+              Status
+            </th>
             <th
               class="text-left px-3 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-              >Created</th
             >
+              Password
+            </th>
+            <th
+              class="text-left px-3 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
+            >
+              Created
+            </th>
             <th
               class="text-right px-3 py-2.5 font-semibold text-base-content/60 text-xs uppercase tracking-wider"
-              >Actions</th
             >
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody class="divide-y divide-base-200">
@@ -252,6 +316,32 @@ async function copyPassword(password: string) {
                   </span>
                 {/if}
               </td>
+              <td class="px-3 py-3">
+                {#if user.id === currentUserId}
+                  <button
+                    type="button"
+                    onclick={onOpenChangePassword}
+                    class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
+                           text-base-content/75 hover:bg-base-200 hover:text-base-content transition-colors
+                           whitespace-nowrap"
+                  >
+                    <KeyRound size={12} class="opacity-65" />
+                    Change password
+                  </button>
+                {:else}
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
+                           text-base-content/75 hover:bg-base-200 hover:text-base-content transition-colors
+                           whitespace-nowrap"
+                    aria-label="Reset password for {user.username}"
+                    onclick={() => (resetPasswordTarget = { id: user.id, username: user.username })}
+                  >
+                    <KeyRound size={12} class="opacity-65" />
+                    Reset password
+                  </button>
+                {/if}
+              </td>
               <td class="px-3 py-3 text-base-content/50 text-xs">
                 <time
                   datetime={toDatetimeAttr(user.created_at)}
@@ -262,52 +352,49 @@ async function copyPassword(password: string) {
               </td>
               <td class="px-3 py-3">
                 <div class="flex items-center justify-end gap-1.5">
-                  <form method="POST" action="?/setUserAdmin" use:enhance>
+                  <form
+                    method="POST"
+                    action="?/setUserAdmin&tab=users"
+                    {@attach enhance(() => {
+                      return async ({ update }) => {
+                        await update({ navigate: false })
+                      }
+                    })}
+                  >
                     <input type="hidden" name="userId" value={user.id} />
                     <input type="hidden" name="isAdmin" value={user.is_admin ? '0' : '1'} />
                     <button
                       type="submit"
-                      class="btn btn-ghost btn-xs"
+                      class="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-medium
+                             text-base-content/75 hover:bg-base-200 hover:text-base-content
+                             transition-colors disabled:opacity-40 disabled:pointer-events-none"
                       disabled={user.is_admin === 1 && adminCount <= 1}
                       title={user.is_admin ? 'Demote to editor' : 'Promote to admin'}
                     >
                       {user.is_admin ? 'Demote' : 'Promote'}
                     </button>
                   </form>
-                  <form
-                    method="POST"
-                    action="?/deleteUser"
-                    use:enhance
-                    onsubmit={(event) => {
-                      if (
-                        !confirm(
-                          `Delete user “${user.username}”? Their sessions will end immediately.`
-                        )
-                      ) {
-                        event.preventDefault()
-                      }
-                    }}
+                  <button
+                    type="button"
+                    class="inline-flex items-center justify-center h-7 w-7 rounded-md text-error/80
+                           hover:bg-error/10 hover:text-error transition-colors
+                           disabled:opacity-35 disabled:pointer-events-none"
+                    disabled={user.id === currentUserId || (user.is_admin === 1 && adminCount <= 1)}
+                    aria-label="Delete {user.username}"
+                    title="Delete user"
+                    onclick={() => (deleteUserTarget = { id: user.id, username: user.username })}
                   >
-                    <input type="hidden" name="userId" value={user.id} />
-                    <button
-                      type="submit"
-                      class="btn btn-ghost btn-xs text-error"
-                      disabled={user.id === currentUserId ||
-                        (user.is_admin === 1 && adminCount <= 1)}
-                      title="Delete user"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </form>
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               </td>
             </tr>
           {/each}
           {#if filtered.length === 0}
             <tr>
-              <td colspan="5" class="text-center py-12 text-base-content/30 text-sm"
-                >No users found</td
-              >
+              <td colspan="6" class="text-center py-12 text-base-content/30 text-sm">
+                No users found
+              </td>
             </tr>
           {/if}
         </tbody>
@@ -315,3 +402,73 @@ async function copyPassword(password: string) {
     </div>
   </section>
 </div>
+
+<ConfirmDialog
+  open={resetPasswordTarget !== null}
+  title="Reset password"
+  titleId="reset-password-dialog-title"
+  onClose={() => (resetPasswordTarget = null)}
+>
+  {#if resetPasswordTarget}
+    <p>
+      Reset the password for <strong class="text-base-content">
+        {resetPasswordTarget.username}
+      </strong>? Their active sessions will be signed out and a new one-time password will be
+      generated.
+    </p>
+  {/if}
+  {#snippet actions()}
+    <form
+      method="POST"
+      action="?/resetUserPassword&tab=users"
+      {@attach enhance(() => {
+        return async ({ update }) => {
+          await update({ navigate: false })
+          resetPasswordTarget = null
+        }
+      })}
+    >
+      <input type="hidden" name="userId" value={resetPasswordTarget?.id ?? ''} />
+      <button
+        type="submit"
+        class="h-9 px-4 rounded-lg text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 transition-colors"
+      >
+        Reset password
+      </button>
+    </form>
+  {/snippet}
+</ConfirmDialog>
+
+<ConfirmDialog
+  open={deleteUserTarget !== null}
+  title="Delete user"
+  titleId="delete-user-dialog-title"
+  onClose={() => (deleteUserTarget = null)}
+>
+  {#if deleteUserTarget}
+    <p>
+      Delete user <strong class="text-base-content">{deleteUserTarget.username}</strong>? Their
+      sessions will end immediately.
+    </p>
+  {/if}
+  {#snippet actions()}
+    <form
+      method="POST"
+      action="?/deleteUser&tab=users"
+      {@attach enhance(() => {
+        return async ({ update }) => {
+          await update({ navigate: false })
+          deleteUserTarget = null
+        }
+      })}
+    >
+      <input type="hidden" name="userId" value={deleteUserTarget?.id ?? ''} />
+      <button
+        type="submit"
+        class="h-9 px-4 rounded-lg text-sm font-medium bg-error text-error-content hover:bg-error/90 transition-colors"
+      >
+        Delete user
+      </button>
+    </form>
+  {/snippet}
+</ConfirmDialog>

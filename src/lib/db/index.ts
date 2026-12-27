@@ -46,7 +46,13 @@ export {
 } from './revisions.js'
 export type { RevisionDiffLine } from './revisions.js'
 
-export { getRevisionRetentionLimit, setRevisionRetentionLimit } from './settings.js'
+export {
+  DEFAULT_HOME_PAGE_SLUG,
+  getHomePageSlug,
+  setHomePageSlug,
+  getRevisionRetentionLimit,
+  setRevisionRetentionLimit
+} from './settings.js'
 
 export {
   extensionEnabledMetaKey,
@@ -67,6 +73,8 @@ export {
   countUsers,
   createWikiUser,
   setUserPassword,
+  resetWikiUserPassword,
+  upgradeUserPasswordHash,
   setWikiUserAdmin,
   deleteWikiUser,
   createSession,

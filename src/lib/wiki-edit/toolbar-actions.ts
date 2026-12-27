@@ -11,6 +11,7 @@ export type ToolbarAction = {
     | typeof AlertTriangle
     | typeof BookMarked
   label: string
+  shortcutKey?: string
   action: () => void
 }
 
@@ -20,8 +21,8 @@ export function createMarkdownToolbarActions(handlers: {
   insertReference: () => void
 }): ToolbarAction[] {
   return [
-    { icon: Bold, label: 'Bold', action: () => handlers.wrap('**') },
-    { icon: Italic, label: 'Italic', action: () => handlers.wrap('*') },
+    { icon: Bold, label: 'Bold', shortcutKey: 'B', action: () => handlers.wrap('**') },
+    { icon: Italic, label: 'Italic', shortcutKey: 'I', action: () => handlers.wrap('*') },
     { icon: Link2, label: 'Wiki link', action: () => handlers.wrap('[[', ']]', 'Page Name') },
     { icon: Hash, label: 'Heading', action: () => handlers.insertAt('\n## ') },
     { icon: Code2, label: 'Code', action: () => handlers.wrap('`') },

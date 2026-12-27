@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { handle } from './hooks.server.js'
 import {
+  beginDatabaseBackup,
   beginDatabaseImport,
+  endDatabaseBackup,
   endDatabaseImport,
   resetDatabaseSwapLockForTests
 } from '$lib/db/swap-lock.js'
@@ -156,5 +158,75 @@ describe('hooks handle', () => {
     expect(await response.text()).toContain(
       'Family Tree extension is disabled - enable in admin settings'
     )
+    expect(response.headers.get('content-security-policy')).toBeTruthy()
+  })
+
+  it('blocks percent-encoded disabled extension URLs', async () => {
+    resetDatabaseSwapLockForTests()
+    openDatabase()
+    setExtensionEnabled('family-tree', false)
+
+    const apiResponse = await handle({
+      event: mockEvent({ pathname: '/api/%66amily-tree', method: 'GET' }),
+      resolve: async () => new Response('ok')
+    })
+    expect(apiResponse.status).toBe(404)
+
+    const pageResponse = await handle({
+      event: mockEvent({ pathname: '/%66amily-tree', method: 'GET' }),
+      resolve: async () => new Response('ok')
+    })
+    expect(pageResponse.status).toBe(404)
+  })
+
+  it('blocks cross-origin and same-site mutations', async () => {
+    resetDatabaseSwapLockForTests()
+    const url = new URL('http://localhost:3000/logout')
+    const event = {
+      url,
+      request: new Request(url, {
+        method: 'POST',
+        headers: { origin: 'http://localhost:4000', 'sec-fetch-site': 'same-site' }
+      }),
+      cookies: { get: () => undefined, delete: () => undefined, set: () => undefined },
+      locals: {}
+    } as unknown as Parameters<typeof handle>[0]['event']
+
+    const response = await handle({ event, resolve: async () => new Response('ok') })
+    expect(response.status).toBe(403)
+  })
+
+  it('does not return 503 during a read-only backup export', async () => {
+    resetDatabaseSwapLockForTests()
+    beginDatabaseBackup()
+    try {
+      const response = await handle({
+        event: mockEvent({ pathname: '/wiki/home' }),
+        resolve: async () => new Response('ok')
+      })
+      expect(response.status).toBe(200)
+    } finally {
+      endDatabaseBackup()
+      resetDatabaseSwapLockForTests()
+    }
+  })
+
+  it('hides disabled extension names from anonymous callers on private wikis', async () => {
+    const previous = process.env.PUBLIC_READ
+    process.env.PUBLIC_READ = 'false'
+    try {
+      resetDatabaseSwapLockForTests()
+      openDatabase()
+      setExtensionEnabled('family-tree', false)
+
+      const response = await handle({
+        event: mockEvent({ pathname: '/api/family-tree', method: 'GET' }),
+        resolve: async () => new Response('ok')
+      })
+      expect(response.status).toBe(401)
+    } finally {
+      if (previous === undefined) delete process.env.PUBLIC_READ
+      else process.env.PUBLIC_READ = previous
+    }
   })
 })

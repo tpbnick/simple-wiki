@@ -26,7 +26,16 @@ export const GET: RequestHandler = async ({ locals, url, getClientAddress }) => 
 
   const includeUploads = url.searchParams.get('includeUploads') === '1'
   const includeMarkdown = url.searchParams.get('includeMarkdown') === '1'
-  const archive = await createBackupArchive({ includeUploads, includeMarkdown })
+  let archive: Uint8Array
+  try {
+    archive = await createBackupArchive({ includeUploads, includeMarkdown })
+  } catch (backupError) {
+    if (backupError instanceof BackupError) {
+      const status = backupError.message.includes('already in progress') ? 409 : 400
+      error(status, backupError.message)
+    }
+    throw backupError
+  }
   const filename = backupDownloadFilename()
 
   return new Response(Buffer.from(archive), {
@@ -47,7 +56,12 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
     error(429, `Too many restore attempts. Try again in ${retryAfter || 60} seconds.`)
   }
 
-  const formData = await request.formData()
+  let formData: FormData
+  try {
+    formData = await request.formData()
+  } catch {
+    error(400, 'Invalid multipart form data')
+  }
   const file = formData.get('backup')
   const overwriteDatabase = formData.get('overwriteDatabase') === 'on'
   const restoreUploads = formData.get('restoreUploads') === 'on'
@@ -57,10 +71,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
   }
 
   if (!overwriteDatabase) {
-    error(
-      400,
-      'Confirm fully overwrite existing database before importing — this replaces the entire live wiki database.'
-    )
+    error(400, 'Confirm that you understand importing will replace the entire live wiki database.')
   }
 
   if (file.size > MAX_BACKUP_BYTES) {

@@ -1,7 +1,5 @@
 export type DiffLine =
-  | { type: 'same'; text: string }
-  | { type: 'remove'; text: string }
-  | { type: 'add'; text: string }
+  { type: 'same'; text: string } | { type: 'remove'; text: string } | { type: 'add'; text: string }
 
 function splitLines(text: string): string[] {
   if (!text) return []
@@ -122,6 +120,8 @@ export function newerRevisionTitle(
   index: number,
   currentTitle: string
 ): string {
-  if (index === 0) return currentTitle
-  return revisions[index - 1].title ?? currentTitle
+  for (let i = index - 1; i >= 0; i--) {
+    if (revisions[i].title !== null) return revisions[i].title!
+  }
+  return currentTitle
 }

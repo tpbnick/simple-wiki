@@ -1,6 +1,15 @@
 import { createHash } from 'crypto'
-import { existsSync, lstatSync, mkdirSync, openSync, closeSync, writeSync, readFileSync } from 'fs'
-import { resolve, extname, join, basename } from 'path'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  writeSync,
+  readFileSync,
+  unlinkSync
+} from 'fs'
+import { resolve, extname, join } from 'path'
 
 import {
   EXTENSION_MIME_TYPES,
@@ -66,10 +75,11 @@ export function resetUploadsDirectoryForTests(nextDir?: string): void {
  * @param filename - Stored upload filename.
  */
 export function resolveUploadPath(filename: string): string | null {
+  if (!filename || filename.includes('\0')) return null
   const directory = uploadsDirectory()
   const filePath = resolve(directory, filename)
   const prefix = directory.endsWith('/') ? directory : `${directory}/`
-  if (filePath !== directory && !filePath.startsWith(prefix)) return null
+  if (!filePath.startsWith(prefix)) return null
   return filePath
 }
 
@@ -91,7 +101,9 @@ export function isRegularUploadFile(filePath: string): boolean {
  */
 export function normalizeUploadFilename(name: string): string {
   const trimmed = name.trim()
-  const base = trimmed.includes('/') || trimmed.includes('\\') ? basename(trimmed) : trimmed
+  const segments = trimmed.split(/[/\\]/).filter((part) => part.length > 0)
+  const rawBase = segments[segments.length - 1] ?? ''
+  const base = rawBase.replace(/^\.+/, '').trim()
   if (!base || base === '.' || base === '..' || base.includes('\0')) {
     return 'file'
   }
@@ -109,18 +121,36 @@ export function buffersEqual(a: Buffer, b: Buffer): boolean {
 
 /** Writes a file only when it does not already exist. Returns whether the file was created. */
 export function writeUploadFileExclusive(filePath: string, buffer: Buffer): boolean {
+  let fd: number
   try {
-    const fd = openSync(filePath, 'wx')
-    try {
-      writeSync(fd, buffer)
-    } finally {
-      closeSync(fd)
-    }
-    return true
+    fd = openSync(filePath, 'wx')
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'EEXIST') return false
     throw error
+  }
+
+  let writeCompleted = false
+  try {
+    let offset = 0
+    while (offset < buffer.length) {
+      const written = writeSync(fd, buffer, offset, buffer.length - offset)
+      if (written <= 0) {
+        throw new Error('Short write while saving uploaded file')
+      }
+      offset += written
+    }
+    writeCompleted = true
+    return true
+  } finally {
+    closeSync(fd)
+    if (!writeCompleted) {
+      try {
+        unlinkSync(filePath)
+      } catch {
+        // Best-effort cleanup of partially written file.
+      }
+    }
   }
 }
 
@@ -153,7 +183,18 @@ function pickUploadFilename(
       return { filename, reusedOnDisk: false }
     }
 
-    const existing = readFileSync(filePath)
+    let existing: Buffer
+    try {
+      existing = readFileSync(filePath)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT' && options.writeExclusive) {
+        continue
+      }
+      counter++
+      continue
+    }
+
     if (buffersEqual(existing, buffer)) {
       return { filename, reusedOnDisk: true }
     }

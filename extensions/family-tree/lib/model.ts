@@ -55,8 +55,9 @@ function linkSpouses(
   ]
 }
 
-/** When a child gains a second parent, link the two parents as spouses if the first has none. */
+/** When a child gains a second parent, link the two parents as spouses if both are unpartnered and unrelated by ancestry. */
 function linkParentsAsSpousesIfNeeded(
+  data: FamilyTreeData,
   people: FamilyTreeData['people'],
   child: FamilyTreePerson,
   newParentId: string
@@ -68,7 +69,17 @@ function linkParentsAsSpousesIfNeeded(
 
   const existingParent = people[existingParentId]
   const newParent = people[newParentId]
-  if (!existingParent || !newParent || existingParent.spouseId) return people
+  if (!existingParent || !newParent || existingParent.spouseId || newParent.spouseId) {
+    return people
+  }
+
+  // Never marry an ancestor and descendant; that creates an infinite generation cycle.
+  if (
+    isDescendantOf(data, existingParentId, newParentId) ||
+    isDescendantOf(data, newParentId, existingParentId)
+  ) {
+    return people
+  }
 
   const [updatedExisting, updatedNew] = linkSpouses(existingParent, newParent)
   return {
@@ -153,7 +164,7 @@ export function addParent(data: FamilyTreeData, childId: string, name = 'Parent'
   }
 
   if (!existingParent.spouseId) {
-    people = linkParentsAsSpousesIfNeeded(people, child, parent.id)
+    people = linkParentsAsSpousesIfNeeded({ ...data, people }, people, child, parent.id)
     return {
       ...data,
       people: {
@@ -217,7 +228,7 @@ export function linkParent(
   if (!canLinkParent(data, childId, parentId)) return data
 
   const child = data.people[childId]
-  const people = linkParentsAsSpousesIfNeeded({ ...data.people }, child, parentId)
+  const people = linkParentsAsSpousesIfNeeded(data, { ...data.people }, child, parentId)
 
   people[childId] = {
     ...child,
@@ -236,15 +247,16 @@ export function removePerson(data: FamilyTreeData, personId: string): FamilyTree
 
   const people = { ...data.people }
 
-  if (person.spouseId && people[person.spouseId]) {
-    people[person.spouseId] = { ...people[person.spouseId], spouseId: undefined }
-  }
-
   for (const other of Object.values(people)) {
-    if (other.parentIds.includes(personId)) {
+    const hadParent = other.parentIds.includes(personId)
+    const hadSpouse = other.spouseId === personId
+    if (hadParent || hadSpouse) {
       people[other.id] = {
         ...other,
-        parentIds: other.parentIds.filter((parent) => parent !== personId)
+        ...(hadParent
+          ? { parentIds: other.parentIds.filter((parent) => parent !== personId) }
+          : {}),
+        ...(hadSpouse ? { spouseId: undefined } : {})
       }
     }
   }

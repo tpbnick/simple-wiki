@@ -6,36 +6,38 @@ export class DatabaseSwapInProgressError extends Error {
   }
 }
 
-let operationInProgress = false
+type OperationKind = 'backup' | 'import' | null
+
+let operationKind: OperationKind = null
 
 /** Returns true while a backup export or import is in progress. */
 export function isDatabaseOperationInProgress(): boolean {
-  return operationInProgress
+  return operationKind !== null
 }
 
-/** Alias used by request handlers during import swaps. */
+/** Returns true only while a database import/restore swap is in progress. */
 export function isDatabaseSwapInProgress(): boolean {
-  return operationInProgress
+  return operationKind === 'import'
 }
 
-/** Blocks database access during a backup export or import. */
+/** Blocks database access while a restore swap is in progress. */
 export function assertDatabaseAvailable(): void {
-  if (operationInProgress) throw new DatabaseSwapInProgressError()
+  if (operationKind === 'import') throw new DatabaseSwapInProgressError()
 }
 
 function beginOperation(kind: 'backup' | 'import'): void {
-  if (operationInProgress) {
+  if (operationKind !== null) {
     throw new Error(
       kind === 'import'
         ? 'Another backup import is already in progress'
         : 'Another database operation is already in progress'
     )
   }
-  operationInProgress = true
+  operationKind = kind
 }
 
 function endOperation(): void {
-  operationInProgress = false
+  operationKind = null
 }
 
 /** Marks the start of a backup export (mutually exclusive with import). */
@@ -45,7 +47,7 @@ export function beginDatabaseBackup(): void {
 
 /** Marks the end of a backup export. */
 export function endDatabaseBackup(): void {
-  endOperation()
+  if (operationKind === 'backup') endOperation()
 }
 
 /** Marks the start of a database file swap (only one operation at a time). */
@@ -55,10 +57,10 @@ export function beginDatabaseImport(): void {
 
 /** Marks the end of a database file swap. */
 export function endDatabaseImport(): void {
-  endOperation()
+  if (operationKind === 'import') endOperation()
 }
 
 /** Clears the operation flag. Intended for tests. */
 export function resetDatabaseSwapLockForTests(): void {
-  operationInProgress = false
+  operationKind = null
 }

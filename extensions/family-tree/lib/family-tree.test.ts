@@ -327,4 +327,44 @@ describe('layoutFamilyTree', () => {
       expect(row[index].x).toBeGreaterThanOrEqual(row[index - 1].x + 148 + 36)
     }
   })
+
+  it('does not hang or corrupt spouses when linking ancestors or married parents', () => {
+    let data = createEmptyTree('A')
+    const aId = data.rootId
+    data = addChild(data, aId, 'B')
+    const bId = Object.values(data.people).find((p) => p.name === 'B')!.id
+    data = addChild(data, bId, 'C')
+    const cId = Object.values(data.people).find((p) => p.name === 'C')!.id
+
+    // Linking A as C's second parent must not marry A and B (which caused an infinite layout loop).
+    data = linkParent(data, cId, aId)
+    expect(getPerson(data, aId)?.spouseId).toBeUndefined()
+    expect(getPerson(data, bId)?.spouseId).toBeUndefined()
+    expect(layoutFamilyTree(data).nodes.length).toBe(3)
+
+    // Linking an already-married person as second parent must not break their existing marriage.
+    let married = createEmptyTree('P1')
+    const p1Id = married.rootId
+    married = addChild(married, p1Id, 'Kid')
+    const kidId = Object.values(married.people).find((p) => p.name === 'Kid')!.id
+    married = addParent(married, p1Id, 'P2')
+    const p2Id = Object.values(married.people).find((p) => p.name === 'P2')!.id
+    married = addSpouse(married, p2Id, 'S')
+    const sId = getPerson(married, p2Id)!.spouseId!
+
+    married = linkParent(married, kidId, p2Id)
+    expect(getPerson(married, p2Id)?.spouseId).toBe(sId)
+    expect(getPerson(married, sId)?.spouseId).toBe(p2Id)
+  })
+
+  it('renders kept disconnected descendants after removing a middle person', () => {
+    let data = createEmptyTree('Root')
+    data = addChild(data, data.rootId, 'Middle')
+    const middleId = Object.values(data.people).find((p) => p.name === 'Middle')!.id
+    data = addChild(data, middleId, 'Kept')
+    data = removePerson(data, middleId)
+
+    const layout = layoutFamilyTree(data)
+    expect(layout.nodes.some((node) => node.person.name === 'Kept')).toBe(true)
+  })
 })

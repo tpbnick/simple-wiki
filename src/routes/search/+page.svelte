@@ -8,7 +8,7 @@ let { data }: { data: PageData } = $props()
   <title>{data.q ? `Search: ${data.q}` : 'Search'} — Wiki</title>
 </svelte:head>
 
-<div class="p-6 max-w-3xl">
+<div class="mx-auto px-6 py-8 lg:px-10 max-w-3xl">
   {#if !data.q.trim()}
     <h1 class="text-2xl font-semibold mb-4">Search</h1>
     <p class="text-base-content/60">Enter a search term in the header to find pages.</p>
@@ -17,12 +17,20 @@ let { data }: { data: PageData } = $props()
       Search results for <em class="font-normal">"{data.q}"</em>
     </h1>
 
-    {#if data.results.length === 0}
+    {#if data.searchError}
+      <div
+        class="rounded-lg border border-error/35 bg-error/10 px-3.5 py-2.5 text-sm text-error mb-4"
+        role="alert"
+      >
+        {data.searchError}
+      </div>
+    {:else if data.results.length === 0}
       <p class="text-base-content/60">No pages matched your search.</p>
       {#if data.canEdit}
         <a
           href="/wiki/new/edit?title={encodeURIComponent(data.q)}"
-          class="btn btn-primary btn-sm mt-4"
+          class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-sm font-medium
+                 bg-primary text-primary-content hover:bg-primary/90 transition-colors shadow-sm mt-4"
         >
           Create "{data.q}"
         </a>

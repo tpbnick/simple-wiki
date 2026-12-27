@@ -3,7 +3,7 @@
 <div class="screenshot" markdown>
 
 ![Admin — Users tab](../assets/screenshots/admin-users.png)
-_Create accounts and manage roles from Admin → Users._
+_<strong>1.</strong> Create user form · <strong>2.</strong> Password column (Change / Reset password) · <strong>3.</strong> Promote / Demote & Delete actions._
 
 </div>
 
@@ -22,13 +22,14 @@ They must change that password on first login.
 
 ## User list
 
-| Column                   | Meaning                                |
-| ------------------------ | -------------------------------------- |
-| **Username**             | Login name                             |
-| **Role**                 | Admin or Editor                        |
-| **Must change password** | Waiting on first-login password change |
-| **Created**              | When the account was made              |
-| **Actions**              | Promote / demote, or delete            |
+| Column       | Meaning                                                    |
+| ------------ | ---------------------------------------------------------- |
+| **User**     | Login name                                                 |
+| **Role**     | Admin or Editor                                            |
+| **Status**   | Active or waiting on first-login password change           |
+| **Password** | Change your own password, or reset another user's password |
+| **Created**  | When the account was made                                  |
+| **Actions**  | Promote / demote, or delete                                |
 
 ## Roles
 
@@ -41,15 +42,17 @@ Use **Promote** / **Demote** in the actions column to change a role. You can’t
 
 Click the delete button next to the user and confirm. Their sessions end immediately.
 
-## If someone loses their password
+## Resetting a password
 
-Ask whoever hosts the wiki to reset it from the shell:
+Admins can click **Reset password** in the **Password** column for any other user to revoke their active sessions and generate a new one-time password immediately.
+
+If an admin is locked out, reset it from the shell:
 
 ```bash
-docker exec <container> node scripts/reset-password.mjs <username>
+docker exec -u wiki <container> node scripts/reset-password.mjs <username>
 ```
 
-That prints a new temporary password. List accounts with `--list`. Locally: `bun run reset-password -- <username>`.
+That prints a new temporary password. List accounts with `--list`. Pass `-u wiki` in Docker so SQLite WAL files stay owned by the runtime user. Locally: `bun run reset-password -- <username>`.
 
 ## Tips
 

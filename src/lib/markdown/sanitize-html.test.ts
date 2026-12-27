@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { renderMarkdown } from '$lib/markdown/index.js'
 import { sanitizeWikiHtml } from '$lib/markdown/sanitize-html.js'
 
 describe('sanitizeWikiHtml', () => {
@@ -17,5 +18,22 @@ describe('sanitizeWikiHtml', () => {
 
   it('keeps extension class prefixes from sanitize contributions', () => {
     expect(sanitizeWikiHtml('<div class="ft-node">x</div>')).toContain('ft-node')
+  })
+
+  it('preserves Shiki syntax highlighting styles and strips DOM-clobbering IDs', async () => {
+    const highlighted = await renderMarkdown('```ts\nconst answer = 42\n```')
+    expect(highlighted).toContain('--shiki-light:')
+    expect(highlighted).toContain('class="line"')
+    expect(sanitizeWikiHtml(highlighted)).toContain('--shiki-light:')
+
+    const unknownLang = await renderMarkdown('```not-a-real-lang\nhello world\n```')
+    expect(unknownLang).toContain('hello world')
+    expect(unknownLang).toContain('<pre')
+
+    const clobber = sanitizeWikiHtml(
+      '<div id="main-content"><img name="location" src="/a.png" /></div>'
+    )
+    expect(clobber).not.toContain('id="main-content"')
+    expect(clobber).not.toContain('name="location"')
   })
 })

@@ -20,7 +20,7 @@ const extension: WikiExtension = {
     onTemplateParse(name, params) {
       if (name !== 'Counter') return null
       const start = Number(params.start ?? 1)
-      return `<span class="badge badge-primary">Count: ${escapeHtml(String(Number.isFinite(start) ? start : 1))}</span>`
+      return `<span class="inline-flex items-center rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">Count: ${escapeHtml(String(Number.isFinite(start) ? start : 1))}</span>`
     }
   }
 }

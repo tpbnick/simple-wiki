@@ -29,4 +29,16 @@ describe('reference edge cases', () => {
     expect(html).toContain('class="footnotes"')
     expect(html).toContain('A source')
   })
+
+  it('preserves prose containing a colon after a footnote without duplicating markers', () => {
+    const prose = 'As noted by Smith[^1]: the theorem holds.\n\n[^1]: Smith 2020'
+    const normalized = normalizeReferencesForRender(prose)
+    expect(normalized).toBe('As noted by Smith[^1]: the theorem holds.\n\n[^1]: Smith 2020')
+
+    const nested = 'Fact.[^: See [Wiki](https://en.wikipedia.org/wiki/Foo_(bar)) [sic]]'
+    const nestedNorm = normalizeReferencesForRender(nested)
+    expect(nestedNorm).toContain(
+      '[^wiki-ref-1]: See [Wiki](https://en.wikipedia.org/wiki/Foo_(bar)) [sic]'
+    )
+  })
 })

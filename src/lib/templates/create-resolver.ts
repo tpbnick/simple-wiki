@@ -25,18 +25,16 @@ const builtInTemplates: Record<string, (params: Record<string, string>) => strin
     `<div class="alert alert-warning mt-8 text-sm">This article is a stub. You can help by expanding it.</div>`
 }
 
-/** Replaces `{{{key}}}` placeholders in a template page with raw parameter values. */
+/** Replaces `{{{key}}}` and `{{{key|default}}}` placeholders in a single pass. */
 function substituteTemplateParams(source: string, params: Record<string, string>): string {
-  let result = source
-
-  for (const [key, value] of Object.entries(params)) {
-    result = result.replaceAll(`{{{${key}}}}`, value)
-    result = result.replaceAll(`{{{${key}|}}}`, value)
-  }
-
-  result = result.replace(/\{\{\{[^}]+\|([^}]*)\}\}\}/g, '$1')
-  result = result.replace(/\{\{\{[^}]+\}\}\}/g, '')
-  return result
+  return source.replace(
+    /\{\{\{([^}|]+?)(?:\|([^}]*))?\}\}\}/g,
+    (_match, rawKey: string, defaultValue: string | undefined) => {
+      const key = rawKey.trim()
+      if (Object.hasOwn(params, key)) return params[key]
+      return defaultValue ?? ''
+    }
+  )
 }
 
 export interface WikiTemplateResolverOptions {

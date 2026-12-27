@@ -2,18 +2,22 @@
 import { tick } from 'svelte'
 import { page } from '$app/state'
 import { mountWikiLightbox, closeActiveWikiLightbox } from '$lib/actions/wikiLightbox.js'
+import { mountArticleEnhancements } from '$lib/actions/articleEnhancements.js'
 import { createExtensionArticleMountController } from '$lib/extensions/client-mount.js'
 
 interface Props {
   html: string
   /** Preloaded slug list — skips /api/pages/slugs (editor preview). */
   existingPageSlugs?: string[]
+  /** When true (editor live preview), omits `#` heading anchor links. */
+  isPreview?: boolean
 }
 
-let { html, existingPageSlugs }: Props = $props()
+let { html, existingPageSlugs, isPreview = false }: Props = $props()
 let container = $state<HTMLDivElement | null>(null)
 let detachLightbox: (() => void) | undefined
 let detachHighlights: (() => void) | undefined
+let detachEnhancements: (() => void) | undefined
 const extensionMounts = createExtensionArticleMountController()
 const enabledExtensionIds = $derived(
   Array.isArray(page.data.enabledExtensionIds)
@@ -46,13 +50,20 @@ function attachFootnoteHighlights(root: HTMLElement): () => void {
   }
 }
 
-$effect(() => {
+$effect.pre(() => {
   html
   enabledExtensionIds
   const root = container
   if (!root) return
 
   extensionMounts.detachForHtmlSwap(root)
+})
+
+$effect(() => {
+  html
+  enabledExtensionIds
+  const root = container
+  if (!root) return
 
   let cancelled = false
 
@@ -61,9 +72,11 @@ $effect(() => {
 
     detachLightbox?.()
     detachHighlights?.()
+    detachEnhancements?.()
 
     detachLightbox = mountWikiLightbox(container)
     detachHighlights = attachFootnoteHighlights(container)
+    detachEnhancements = mountArticleEnhancements(container, { headingAnchors: !isPreview })
     extensionMounts.sync(container, () => cancelled, enabledExtensionIds)
   })
 
@@ -71,9 +84,11 @@ $effect(() => {
     cancelled = true
     detachLightbox?.()
     detachHighlights?.()
+    detachEnhancements?.()
     closeActiveWikiLightbox()
     detachLightbox = undefined
     detachHighlights = undefined
+    detachEnhancements = undefined
   }
 })
 

@@ -1,6 +1,7 @@
 <script lang="ts">
-import { goto, invalidateAll } from '$app/navigation'
+import { goto, refreshAll } from '$app/navigation'
 import ConfirmDialog from '$lib/components/ConfirmDialog.svelte'
+import { formatDateTime, formatTimeAgo, toDatetimeAttr } from '$lib/format.js'
 import { createFamilyTree } from '../lib/create-tree-client.js'
 import { GitBranch, Plus, Trash2 } from 'lucide-svelte'
 import type { ListPageData } from './types.js'
@@ -57,7 +58,7 @@ async function submitDelete() {
     }
 
     closeDeleteModal()
-    await invalidateAll()
+    await refreshAll()
   } catch (err) {
     deleteError = err instanceof Error ? err.message : 'Delete failed'
   } finally {
@@ -70,7 +71,7 @@ async function submitDelete() {
   <title>Family trees — Wiki</title>
 </svelte:head>
 
-<div class="p-6 max-w-3xl">
+<div class="mx-auto px-6 py-8 lg:px-10 max-w-3xl">
   <div class="flex items-center gap-3 mb-8">
     <div
       class="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center"
@@ -97,10 +98,18 @@ async function submitDelete() {
           type="text"
           bind:value={title}
           placeholder="Enter family name"
-          class="input input-bordered input-sm w-full"
+          class="h-9 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content
+                 placeholder:text-base-content/40 w-full
+                 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
         />
       </label>
-      <button type="submit" class="btn btn-primary btn-sm" disabled={creating || !title.trim()}>
+      <button
+        type="submit"
+        class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-sm font-medium
+               bg-primary text-primary-content hover:bg-primary/90 transition-colors shadow-sm
+               disabled:opacity-50 disabled:pointer-events-none shrink-0"
+        disabled={creating || !title.trim()}
+      >
         <Plus size={14} />
         New tree
       </button>
@@ -115,15 +124,24 @@ async function submitDelete() {
   {:else}
     <ul class="space-y-2">
       {#each data.trees as tree}
-        <li class="wiki-card p-4 flex items-center gap-3">
+        <li class="wiki-card wiki-card--interactive p-4 flex items-center gap-3">
           <a href="/family-tree/{tree.slug}" class="flex-1 min-w-0 group">
             <p class="font-medium text-primary group-hover:underline">{tree.title}</p>
-            <p class="text-xs text-base-content/40 mt-1">Updated {tree.updated_at}</p>
+            <p class="text-xs text-base-content/40 mt-1">
+              Updated
+              <time
+                datetime={toDatetimeAttr(tree.updated_at)}
+                title={formatDateTime(tree.updated_at)}
+              >
+                {formatTimeAgo(tree.updated_at)}
+              </time>
+            </p>
           </a>
           {#if data.canEdit}
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-square text-error shrink-0"
+              class="inline-flex items-center justify-center h-8 w-8 rounded-lg text-error/80
+                     hover:bg-error/10 hover:text-error transition-colors shrink-0"
               aria-label="Delete {tree.title}"
               onclick={() => openDeleteModal(tree)}
             >

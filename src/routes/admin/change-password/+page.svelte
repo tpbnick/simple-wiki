@@ -1,6 +1,6 @@
 <script lang="ts">
 import { enhance } from '$app/forms'
-import { Eye, EyeOff, KeyRound } from 'lucide-svelte'
+import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-svelte'
 import type { PageData, ActionData } from './$types'
 
 let { data, form }: { data: PageData; form: ActionData } = $props()
@@ -50,16 +50,20 @@ let showConfirm = $state(false)
       <form
         method="POST"
         class="space-y-4"
-        use:enhance={() => {
+        {@attach enhance(() => {
           pending = true
-          return async ({ update }) => {
+          return async ({ result, update }) => {
             try {
-              await update()
+              if (result.type === 'redirect') {
+                await update()
+              } else {
+                await update({ reset: false, navigate: false })
+              }
             } finally {
               pending = false
             }
           }
-        }}
+        })}
       >
         {#if !data.mustChange}
           <div>
@@ -158,7 +162,7 @@ let showConfirm = $state(false)
         <div class="flex gap-2 mt-2">
           {#if !data.mustChange}
             <a
-              href="/admin"
+              href={data.isAdmin ? '/admin' : '/'}
               class="flex-1 h-10 rounded-lg border border-base-300 text-sm font-medium
                                    text-base-content/70 hover:bg-base-200 transition-all
                                    flex items-center justify-center"
@@ -174,7 +178,7 @@ let showConfirm = $state(false)
                    disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {#if pending}
-              <span class="loading loading-spinner loading-xs"></span>
+              <Loader2 size={14} class="animate-spin" />
             {/if}
             Save password
           </button>

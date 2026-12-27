@@ -1,4 +1,6 @@
+import adapter from '@sveltejs/adapter-node'
 import { sveltekit } from '@sveltejs/kit/vite'
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, type Plugin } from 'vite'
 import { getBuildInfo } from './scripts/git-build-info.mjs'
@@ -30,7 +32,34 @@ export default defineConfig({
   define: {
     __BUILD_INFO__: JSON.stringify(buildInfo)
   },
-  plugins: [renderContextNodeStub(), tailwindcss(), sveltekit()],
+  plugins: [
+    renderContextNodeStub(),
+    tailwindcss(),
+    sveltekit({
+      preprocess: vitePreprocess(),
+      adapter: adapter({
+        out: 'build'
+      }),
+      alias: {
+        $lib: 'src/lib',
+        $extensions: 'extensions'
+      },
+      csp: {
+        mode: 'auto',
+        directives: {
+          'default-src': ['self'],
+          'script-src': ['self'],
+          'style-src': ['self', 'unsafe-inline', 'https://fonts.bunny.net'],
+          'img-src': ['self', 'data:', 'blob:'],
+          'font-src': ['self', 'https://fonts.bunny.net'],
+          'connect-src': ['self'],
+          'frame-ancestors': ['none'],
+          'base-uri': ['self'],
+          'form-action': ['self']
+        }
+      }
+    })
+  ],
   ssr: {
     external: ['better-sqlite3']
   },

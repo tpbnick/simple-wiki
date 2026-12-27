@@ -19,10 +19,10 @@ let { data }: { data: PageData } = $props()
           <h1 class="text-3xl font-bold text-base-content leading-tight tracking-tight">
             {data.homePage.title}
           </h1>
-          {#if data.canEdit}
-            <div class="flex gap-1 shrink-0 mt-1">
+          <div class="flex gap-1 shrink-0 mt-1">
+            {#if data.canEdit}
               <a
-                href="/wiki/home/edit"
+                href="/wiki/{encodeURIComponent(data.homePage.slug)}/edit"
                 class="flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
                        text-base-content/60 hover:bg-base-200 hover:text-base-content border
                        border-transparent hover:border-base-300 transition-all"
@@ -30,17 +30,17 @@ let { data }: { data: PageData } = $props()
                 <Pencil size={12} />
                 Edit
               </a>
-              <a
-                href="/wiki/home/history"
-                class="flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
-                       text-base-content/60 hover:bg-base-200 hover:text-base-content border
-                       border-transparent hover:border-base-300 transition-all"
-              >
-                <History size={12} />
-                History
-              </a>
-            </div>
-          {/if}
+            {/if}
+            <a
+              href="/wiki/{encodeURIComponent(data.homePage.slug)}/history"
+              class="flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
+                     text-base-content/60 hover:bg-base-200 hover:text-base-content border
+                     border-transparent hover:border-base-300 transition-all"
+            >
+              <History size={12} />
+              History
+            </a>
+          </div>
         </div>
         <div class="flex items-center gap-1.5 mt-2 text-xs text-base-content/40">
           <Clock size={11} />

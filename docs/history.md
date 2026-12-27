@@ -3,7 +3,7 @@
 <div class="screenshot" markdown>
 
 ![Page revision history](assets/screenshots/history.png)
-_Per-page history with edit summaries and expandable diffs._
+_<strong>1.</strong> Expandable revision row with summary & timestamp · <strong>2.</strong> Line-by-line diff & Restore button (signed-in users)._
 
 </div>
 
@@ -11,28 +11,27 @@ Every time you save a page, Simple-Wiki stores a new revision. You can look back
 
 ## Per-page history
 
-On any article, click **History** next to **Edit** (you must be signed in to see those buttons).
+On any article, click **History** in the top-right header (visible to visitors when public read is enabled).
 
-The history page lists revisions newest-first. Each entry shows:
+The history page lists revisions newest-first. Click any revision to expand:
 
-- When the edit happened
-- The edit summary, if the editor wrote one
-- An expandable diff against the next newer version (title changes included)
+- When the edit happened and its edit summary
+- A line-by-line diff against the next newer version (including title renames)
 
-Restore is only available when you're signed in. Click **Restore this version**, confirm, and the wiki creates a **new** revision from that snapshot. Nothing in between is erased — you're just adding another version on top.
+**Restore this version** is available when you're signed in. Click it, confirm, and the wiki creates a **new** revision from that snapshot — nothing in between is erased.
 
 ## Recent changes
 
 <div class="screenshot" markdown>
 
 ![Site-wide recent changes](assets/screenshots/recent.png)
-_The `/recent` feed groups edits by day with expandable diffs._
+_<strong>1.</strong> Revision retention settings (admins) · <strong>2.</strong> Day-grouped edits with expandable inline diffs._
 
 </div>
 
 The **Recent changes** page shows the last 100 edits across the whole wiki, grouped by day. Expand any entry to load its diff.
 
-Open it at `/recent`, or go to **Admin → Recent Changes**.
+Open it from **Explore → Recent changes** (`/recent`), or go to **Admin → Recent Changes**.
 
 ## Revision retention
 

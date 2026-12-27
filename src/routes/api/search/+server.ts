@@ -14,7 +14,9 @@ export const GET: RequestHandler = ({ url, locals, getClientAddress }) => {
   enforceReadRateLimit(getClientAddress, 'search')
 
   const q = url.searchParams.get('q') ?? ''
-  const limit = Math.min(Number(url.searchParams.get('limit') ?? '20'), 100)
+  const rawLimit = Number(url.searchParams.get('limit') ?? '20')
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.floor(rawLimit), 100) : 20
   const suggestions = url.searchParams.get('suggestions') === '1'
 
   if (!q.trim()) return json([])

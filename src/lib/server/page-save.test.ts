@@ -118,4 +118,30 @@ describe('persistWikiPage', () => {
       message: 'expectedUpdatedAt is required when updating an existing page'
     })
   })
+
+  it('rejects reserved "new" slug and invalid characters in explicit slugs', () => {
+    const reserved = persistWikiPage({
+      routeSlug: 'new',
+      fields: {
+        title: 'New',
+        content: 'body',
+        namespace: 'article',
+        summary: '',
+        expectedUpdatedAt: null
+      }
+    })
+    expect(reserved).toMatchObject({ ok: false, type: 'validation', status: 422 })
+
+    const invalid = persistWikiPage({
+      routeSlug: 'foo.bar',
+      fields: {
+        title: 'Foo Bar',
+        content: 'body',
+        namespace: 'article',
+        summary: '',
+        expectedUpdatedAt: null
+      }
+    })
+    expect(invalid).toMatchObject({ ok: false, type: 'validation', status: 422 })
+  })
 })

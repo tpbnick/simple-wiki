@@ -3,7 +3,7 @@
 <div class="screenshot" markdown>
 
 ![Header and sidebar navigation](../assets/screenshots/home.png)
-_The header search bar, sign-in link, and reading settings. Article pages show a sidebar with a table of contents._
+_<strong>1.</strong> Explore links & live table of contents · <strong>2.</strong> Header search & Command Palette (++cmd+k++ / ++ctrl+k++) · <strong>3.</strong> Edit & History actions · <strong>4.</strong> Reading settings & theme._
 
 </div>
 
@@ -11,24 +11,44 @@ _The header search bar, sign-in link, and reading settings. Article pages show a
 
 The header stays at the top on every page.
 
-| Element                | What it does                                                              |
-| ---------------------- | ------------------------------------------------------------------------- |
-| **Logo**               | Home page                                                                 |
-| **Search**             | Live suggestions after three characters; press ++Enter++ for full results |
-| **New page**           | Create a page (signed-in users only)                                      |
-| **Admin**              | Admin dashboard (admins only)                                             |
-| **Sign in / Sign out** | Log in or out                                                             |
-| **Gear icon**          | Reading settings — font, size, column width, Help, About                  |
-| **Theme toggle**       | Light or dark mode                                                        |
+| Element                    | What it does                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Logo**                   | Opens your wiki's configured [homepage](../admin/index.md#homepage) (`/`)                         |
+| **Search**                 | Live suggestions after three characters; press ++slash++ to focus, ++enter++ for full results     |
+| **++cmd+k++ / ++ctrl+k++** | Opens the Command Palette to jump to pages, sections, or actions (hidden on touch/mobile devices) |
+| **New page**               | Create a page (signed-in users only)                                                              |
+| **Admin**                  | Direct link to the Admin dashboard (admins only)                                                  |
+| **Sign in / Sign out**     | Log in or out                                                                                     |
+| **Gear icon**              | Reading settings — Appearance (Light/Dark), Font, Text size, Width, Help, About                   |
+
+## Command Palette
+
+<div class="screenshot" markdown>
+
+![Command Palette](../assets/screenshots/command-palette.png)
+_Press ++cmd+k++ (macOS) or ++ctrl+k++ (Windows/Linux) from anywhere to search pages, jump to headings on the current page, or run quick actions._
+
+</div>
+
+## Keyboard shortcuts
+
+| Shortcut               | Action                                              |
+| ---------------------- | --------------------------------------------------- |
+| ++cmd+k++ / ++ctrl+k++ | Open or close the Command Palette                   |
+| ++slash++              | Focus the header search bar                         |
+| ++e++                  | Edit the current article (signed-in users)          |
+| ++cmd+s++ / ++ctrl+s++ | Save while in the page editor or family tree editor |
+| ++cmd+b++ / ++ctrl+b++ | Wrap selection in **bold** (page editor)            |
+| ++cmd+i++ / ++ctrl+i++ | Wrap selection in _italic_ (page editor)            |
 
 ## Sidebar (on articles only)
 
-On the home page and wiki articles (`/` and `/wiki/...`), you may see a left sidebar with:
+On the home page and wiki articles (`/` and `/wiki/...`), the left sidebar shows:
 
-- **Table of contents** — headings from the current article
-- **Extension links** — optional, if an enabled extension adds them
+- **Explore** — quick links to **Home**, **All pages**, **Recent changes**, and any enabled extensions (such as **Family trees**)
+- **On this page** — live table of contents that highlights the section you're currently reading
 
-Collapse it with the arrow on desktop. On mobile, use the hamburger menu.
+Toggle it with the menu button on desktop. On mobile, it opens as a slide-over drawer.
 
 ## Pages worth bookmarking
 
@@ -46,4 +66,4 @@ Gear icon → **About** shows the wiki version, build date, and source commit.
 
 ## Skip link
 
-Press ++Tab++ on page load to jump to the **Skip to content** link.
+Press ++tab++ on page load to jump to the **Skip to content** link.

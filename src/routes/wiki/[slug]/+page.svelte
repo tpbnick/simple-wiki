@@ -22,7 +22,9 @@ let { data }: { data: PageData } = $props()
       {#if data.canEdit}
         <p class="text-base-content/60 text-sm mb-5">Do you want to create it?</p>
         <a
-          href="/wiki/{data.slug}/edit?title={encodeURIComponent(data.suggestedTitle)}"
+          href="/wiki/{encodeURIComponent(data.slug)}/edit?title={encodeURIComponent(
+            data.suggestedTitle
+          )}"
           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary
                  text-primary-content text-sm font-medium hover:bg-primary/90 transition-colors"
         >
@@ -31,8 +33,9 @@ let { data }: { data: PageData } = $props()
         </a>
       {:else}
         <p class="text-base-content/60 text-sm">This page doesn't exist.</p>
-        <a href="/" class="mt-4 inline-block text-primary hover:underline text-sm">← Back to home</a
-        >
+        <a href="/" class="mt-4 inline-block text-primary hover:underline text-sm">
+          ← Back to home
+        </a>
       {/if}
     </div>
   </div>
@@ -46,10 +49,10 @@ let { data }: { data: PageData } = $props()
           <h1 class="text-3xl font-bold text-base-content leading-tight tracking-tight">
             {data.page.title}
           </h1>
-          {#if data.canEdit}
-            <div class="flex gap-1 shrink-0 mt-1">
+          <div class="flex gap-1 shrink-0 mt-1">
+            {#if data.canEdit}
               <a
-                href="/wiki/{data.page.slug}/edit"
+                href="/wiki/{encodeURIComponent(data.page.slug)}/edit"
                 class="flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
                        text-base-content/60 hover:bg-base-200 hover:text-base-content border
                        border-transparent hover:border-base-300 transition-all"
@@ -58,18 +61,18 @@ let { data }: { data: PageData } = $props()
                 <Pencil size={12} />
                 Edit
               </a>
-              <a
-                href="/wiki/{data.page.slug}/history"
-                class="flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
-                       text-base-content/60 hover:bg-base-200 hover:text-base-content border
-                       border-transparent hover:border-base-300 transition-all"
-                title="History"
-              >
-                <History size={12} />
-                History
-              </a>
-            </div>
-          {/if}
+            {/if}
+            <a
+              href="/wiki/{encodeURIComponent(data.page.slug)}/history"
+              class="flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium
+                     text-base-content/60 hover:bg-base-200 hover:text-base-content border
+                     border-transparent hover:border-base-300 transition-all"
+              title="History"
+            >
+              <History size={12} />
+              History
+            </a>
+          </div>
         </div>
         <div class="flex items-center gap-1.5 mt-2 text-xs text-base-content/40">
           <Clock size={11} />

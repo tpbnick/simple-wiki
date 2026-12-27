@@ -3,6 +3,7 @@ import { renderWikiInlineMarkdown, type WikiInlineOptions } from '$lib/markdown/
 import { getRenderContext } from '$lib/markdown/render-context.js'
 import {
   decodeTemplateParamValue,
+  encodeTemplateParamValue,
   partsToParamRecord,
   splitTemplateParamString
 } from '$lib/templates/param-string.js'
@@ -43,7 +44,7 @@ export interface InfoboxMatch {
   raw: string
 }
 
-const INFOBOX_PATTERN = /\{\{(Infobox(?:\s+[A-Za-z]+)?)\|([^}]+)\}\}/g
+const INFOBOX_PATTERN = /\{\{(Infobox(?:\s+[A-Za-z]+)?)\|((?:[^}]|\}(?!\}))+)\}\}/g
 const RESERVED_KEYS = new Set(['title', 'name', 'image', 'caption', ...TEMPLATE_ORDER_PARAM_KEYS])
 const IMAGE_KEY_PATTERN = /^@img\d+(_cap|_size)?$/
 const ROW_KEY_PATTERN = /^@row\d+(_label)?$/
@@ -109,8 +110,12 @@ function infoboxImageSizeAttr(size?: number): string {
  * @param content - Raw page markdown source.
  */
 export function normalizeInfoboxForRender(content: string): string {
-  const orderFixed = content.replace(/\{\{(Infobox(?:\s+[A-Za-z]+)?\|[^}]+)\}\}/g, (match) =>
-    match.replace(/\|__order__=/g, '|@order=')
+  const orderFixed = content.replace(
+    /\{\{(Infobox(?:\s+[A-Za-z]+)?\|(?:[^}]|\}(?!\}))+)\}\}/g,
+    (match, _inner, offset: number) => {
+      if (isInsideCode(content, offset, offset + match.length)) return match
+      return match.replace(/\|__order__=/g, '|@order=')
+    }
   )
   return moveInfoboxToTop(orderFixed)
 }
@@ -183,12 +188,48 @@ export function infoboxDataFromParams(
     }
   }
 
-  return parseInfoboxParamString(
+  const entries: InfoboxEntry[] = []
+
+  for (const [key, value] of Object.entries(params)) {
+    if (
+      key === 'title' ||
+      key === 'name' ||
+      TEMPLATE_ORDER_PARAM_KEYS.includes(key as (typeof TEMPLATE_ORDER_PARAM_KEYS)[number])
+    ) {
+      continue
+    }
+    if (ROW_KEY_PATTERN.test(key)) continue
+
+    if (key === 'image' || /^@img\d+$/.test(key)) {
+      entries.push({ type: 'image', image: value, caption: '' })
+      continue
+    }
+
+    if (key === 'caption' || /^@img\d+_cap$/.test(key)) {
+      const lastEntry = entries[entries.length - 1]
+      if (lastEntry?.type === 'image') lastEntry.caption = value
+      continue
+    }
+
+    if (/^@img\d+_size$/.test(key)) {
+      const lastEntry = entries[entries.length - 1]
+      if (lastEntry?.type === 'image') {
+        const size = parseImageSize(value)
+        if (size !== undefined) lastEntry.size = size
+      }
+      continue
+    }
+
+    if (!RESERVED_KEYS.has(key) && !IMAGE_KEY_PATTERN.test(key)) {
+      entries.push({ type: 'text', label: key, value })
+    }
+  }
+
+  return {
     templateName,
-    Object.entries(params)
-      .map(([key, value]) => `${key}=${value}`)
-      .join('|')
-  )
+    title,
+    entries: normalizeEntryIds(entries.length > 0 ? entries : [createTextEntry()])
+  }
 }
 
 /**
@@ -380,7 +421,7 @@ function parseInfoboxParamString(templateName: string, paramString: string): Inf
 }
 
 function serializeInfobox(data: InfoboxData): string {
-  const parts = [data.title ? `title=${data.title}` : '']
+  const parts = [`title=${encodeTemplateParamValue(data.title)}`]
   const order: string[] = []
   let textIndex = 0
   let imageIndex = 0
@@ -389,21 +430,59 @@ function serializeInfobox(data: InfoboxData): string {
     if (entry.type === 'text') {
       const rowKey = `@row${textIndex++}`
       order.push(rowKey)
-      parts.push(`${rowKey}_label=${entry.label}`)
-      parts.push(`${rowKey}=${entry.value}`)
+      parts.push(`${rowKey}_label=${encodeTemplateParamValue(entry.label)}`)
+      parts.push(`${rowKey}=${encodeTemplateParamValue(entry.value)}`)
       continue
     }
 
     const imageKey = `@img${imageIndex++}`
     order.push(imageKey)
-    parts.push(`${imageKey}=${entry.image}`)
-    if (entry.caption) parts.push(`${imageKey}_cap=${entry.caption}`)
+    parts.push(`${imageKey}=${encodeTemplateParamValue(entry.image)}`)
+    if (entry.caption) parts.push(`${imageKey}_cap=${encodeTemplateParamValue(entry.caption)}`)
     if (entry.size != null && entry.size < 100) parts.push(`${imageKey}_size=${entry.size}`)
   }
 
   if (order.length > 0) parts.push(`@order=${order.join(',')}`)
 
-  return `{{${data.templateName}|${parts.filter(Boolean).join('|')}}}`
+  return `{{${data.templateName}|${parts.join('|')}}}`
+}
+
+const FENCE_OPEN_RE = /^[ ]{0,3}(`{3,}|~{3,})(.*)$/
+
+/**
+ * Computes in O(N) which lines of markdown belong to fenced code blocks
+ * (supporting both backtick and tilde fences per CommonMark rules).
+ */
+export function computeFencedLineFlags(lines: string[]): boolean[] {
+  const flags = new Array<boolean>(lines.length).fill(false)
+  let fenceChar = ''
+  let fenceLen = 0
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!fenceChar) {
+      const open = FENCE_OPEN_RE.exec(line)
+      if (open) {
+        const marker = open[1]
+        const info = open[2] ?? ''
+        // CommonMark: backtick fence info strings cannot contain backticks.
+        if (marker[0] === '`' && info.includes('`')) continue
+        fenceChar = marker[0]
+        fenceLen = marker.length
+        flags[i] = true
+      }
+      continue
+    }
+
+    flags[i] = true
+    const closeMatch = /^[ ]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)
+    if (closeMatch && closeMatch[1][0] === fenceChar && closeMatch[1].length >= fenceLen) {
+      fenceChar = ''
+      fenceLen = 0
+    }
+  }
+
+  return flags
 }
 
 /** Returns true when a span lies inside fenced or inline code. */
@@ -413,23 +492,45 @@ export function isInsideCode(content: string, start: number, end: number): boole
 }
 
 function isInsideFencedCode(content: string, index: number): boolean {
-  const fencePattern = /^(`{3,})(.*)?$/gm
-  let inFence = false
-  let fenceStart = 0
-  let match: RegExpExecArray | null
+  let fenceChar = ''
+  let fenceLen = 0
+  let pos = 0
 
-  while ((match = fencePattern.exec(content)) !== null) {
-    if (!inFence) {
-      fenceStart = match.index
-      inFence = true
+  while (pos <= content.length) {
+    const nl = content.indexOf('\n', pos)
+    const lineEnd = nl === -1 ? content.length : nl
+    const line = content.slice(pos, lineEnd)
+
+    let lineInFence = false
+    if (!fenceChar) {
+      const open = FENCE_OPEN_RE.exec(line)
+      if (open) {
+        const marker = open[1]
+        const info = open[2] ?? ''
+        if (!(marker[0] === '`' && info.includes('`'))) {
+          fenceChar = marker[0]
+          fenceLen = marker.length
+          lineInFence = true
+        }
+      }
     } else {
-      const fenceEnd = match.index + match[0].length
-      if (index >= fenceStart && index < fenceEnd) return true
-      inFence = false
+      lineInFence = true
+      const closeMatch = /^[ ]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)
+      if (closeMatch && closeMatch[1][0] === fenceChar && closeMatch[1].length >= fenceLen) {
+        fenceChar = ''
+        fenceLen = 0
+      }
     }
+
+    if (index >= pos && index <= lineEnd) {
+      return lineInFence
+    }
+    if (pos > index) break
+    if (nl === -1) break
+    pos = nl + 1
   }
 
-  return inFence && index >= fenceStart
+  return false
 }
 
 function isInsideInlineCode(content: string, start: number, end: number): boolean {
@@ -446,10 +547,38 @@ function isInsideInlineCode(content: string, start: number, end: number): boolea
       continue
     }
 
-    const close = line.indexOf('`', index + 1)
-    if (close === -1) break
-    if (relStart >= index && relEnd <= close + 1) return true
-    index = close + 1
+    let openLen = 0
+    while (index + openLen < line.length && line[index + openLen] === '`') {
+      openLen++
+    }
+
+    // Find matching closing run of exact length `openLen`.
+    let scan = index + openLen
+    let closeStart = -1
+    while (scan < line.length) {
+      if (line[scan] !== '`') {
+        scan++
+        continue
+      }
+      let runLen = 0
+      while (scan + runLen < line.length && line[scan + runLen] === '`') {
+        runLen++
+      }
+      if (runLen === openLen) {
+        closeStart = scan
+        break
+      }
+      scan += runLen
+    }
+
+    if (closeStart === -1) {
+      index += openLen
+      continue
+    }
+
+    const closeEnd = closeStart + openLen
+    if (relStart >= index && relEnd <= closeEnd) return true
+    index = closeEnd
   }
 
   return false

@@ -10,17 +10,22 @@ const BASE_WRITE_PATHS = [
   '/api/pages'
 ] as const
 
+/** Segment-boundary prefix match so `/api2` does not match `/api`. */
+export function matchesPathPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`)
+}
+
 /** Returns true when an unauthenticated write should be rejected. */
 export function requiresLoginForWrite(pathname: string, method: string): boolean {
   if (method === 'GET' || method === 'HEAD') return false
 
   const paths = [...BASE_WRITE_PATHS, ...getExtensionWriteGuardPaths()]
-  return paths.some((path) => pathname.startsWith(path))
+  return paths.some((path) => matchesPathPrefix(pathname, path))
 }
 
 /** API routes allowed while the user must change their password. */
 export function isPasswordChangeAllowedApi(pathname: string): boolean {
-  return PASSWORD_CHANGE_ALLOWED_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  return PASSWORD_CHANGE_ALLOWED_API_PREFIXES.some((prefix) => matchesPathPrefix(pathname, prefix))
 }
 
 const PASSWORD_CHANGE_ALLOWED_API_PREFIXES = [] as const

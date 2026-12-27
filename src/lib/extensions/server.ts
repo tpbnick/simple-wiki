@@ -153,20 +153,10 @@ export function getDisabledExtensions(): Array<{
   })
 }
 
-function disabledExtensionNotice(name: string, params: Record<string, string>): string | null {
+function disabledExtensionNotice(name: string): string | null {
   for (const extension of loadedExtensions) {
     if (!extension.id || readExtensionEnabled(extension.id)) continue
     if (extension.templates?.includes(name)) return renderExtensionDisabledHtml(extension.name)
-  }
-
-  for (const extension of loadedExtensions) {
-    if (!extension.id || readExtensionEnabled(extension.id) || !extension.hooks.onTemplateParse) {
-      continue
-    }
-    if (extension.templates?.includes(name)) continue
-    if (extension.hooks.onTemplateParse(name, params) != null) {
-      return renderExtensionDisabledHtml(extension.name)
-    }
   }
 
   return null
@@ -180,7 +170,7 @@ export function runOnTemplateParse(name: string, params: Record<string, string>)
     if (result != null) return result
   }
 
-  return disabledExtensionNotice(name, params)
+  return disabledExtensionNotice(name)
 }
 
 /** Runs sidebar hooks from enabled extensions. */

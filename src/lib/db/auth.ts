@@ -45,6 +45,22 @@ export function setUserPassword(userId: number, passwordHash: string): void {
   openDatabase().statements.updatePassword.run(passwordHash, userId)
 }
 
+/** Resets a user's password to a one-time hash, forces change on next login, and ends their sessions. */
+export function resetWikiUserPassword(userId: number, passwordHash: string): User {
+  const user = requireUser(userId)
+  const { db, statements } = openDatabase()
+  db.transaction(() => {
+    statements.resetUserPassword.run(passwordHash, userId)
+    statements.deleteUserSessions.run(userId)
+  })()
+  return user
+}
+
+/** Upgrades a user's stored password hash in-place without changing must_change_pw. */
+export function upgradeUserPasswordHash(userId: number, passwordHash: string): void {
+  openDatabase().statements.upgradePasswordHash.run(passwordHash, userId)
+}
+
 /** Creates a new session for a user and returns its ID. */
 export function createSession(userId: number): string {
   const { statements } = openDatabase()

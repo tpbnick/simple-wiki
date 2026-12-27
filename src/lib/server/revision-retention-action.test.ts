@@ -37,4 +37,12 @@ describe('applyRevisionRetentionFromForm', () => {
     })
     expect(getRevisionRetentionLimit()).toBe(3)
   })
+
+  it('rejects unsafe huge integers that would break SQLite OFFSET binding', () => {
+    const formData = new FormData()
+    formData.set('revisionRetention', '1e30')
+
+    const result = applyRevisionRetentionFromForm(formData)
+    expect(result.ok).toBe(false)
+  })
 })

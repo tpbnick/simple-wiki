@@ -1,7 +1,21 @@
 import { error } from '@sveltejs/kit'
 
+const FORM_CONTENT_TYPES = new Set([
+  'application/x-www-form-urlencoded',
+  'multipart/form-data',
+  'text/plain'
+])
+
 /** Reads and parses a JSON body with a maximum size limit. */
 export async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
+  const rawContentType = request.headers.get('content-type')
+  if (rawContentType) {
+    const mediaType = rawContentType.split(';')[0]?.trim().toLowerCase() ?? ''
+    if (FORM_CONTENT_TYPES.has(mediaType)) {
+      error(415, 'Content-Type must be application/json')
+    }
+  }
+
   const lengthHeader = request.headers.get('content-length')
   if (lengthHeader) {
     const length = Number(lengthHeader)

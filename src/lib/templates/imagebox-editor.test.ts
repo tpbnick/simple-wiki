@@ -157,4 +157,21 @@ describe('imagebox rendering', () => {
     expect(html).toContain('wiki-imagebox')
     expect(html).not.toContain('{{ImageBox')
   })
+
+  it('parses ImageBox without @order= and edits ImageBox without @id= without duplicating', () => {
+    const handwritten = '{{ImageBox|@img0=/uploads/a.png|@img0_cap=First [[Page|Link]]}}'
+    const matches = findAllImageBoxesInContent(handwritten)
+    expect(matches).toHaveLength(1)
+    expect(matches[0].data.images[0]).toMatchObject({
+      image: '/uploads/a.png',
+      caption: 'First [[Page|Link]]'
+    })
+
+    const updated = replaceImageBoxInContent(handwritten, matches[0].data.id, {
+      ...matches[0].data,
+      columns: 2
+    })
+    expect(findAllImageBoxesInContent(updated)).toHaveLength(1)
+    expect(updated).toContain('columns=2')
+  })
 })

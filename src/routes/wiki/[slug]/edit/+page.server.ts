@@ -18,7 +18,7 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
   const isNew = slug === 'new' || !page
   const titleParam = url.searchParams.get('title')?.trim() ?? ''
   const defaultNamespace = url.searchParams.get('ns') === 'template' ? 'template' : 'article'
-  const defaultTitle = titleParam || (page ? '' : titleFromSlug(slug))
+  const defaultTitle = titleParam || (slug === 'new' || page ? '' : titleFromSlug(slug))
   const editorTools = getEditorToolbarItems()
 
   return {
@@ -40,7 +40,12 @@ export const actions: Actions = {
     const rateLimited = enforceFormWriteRateLimit(locals, getClientAddress, 'pages-save')
     if (rateLimited) return rateLimited
 
-    const data = await request.formData()
+    let data: FormData
+    try {
+      data = await request.formData()
+    } catch {
+      return fail(400, { error: 'Invalid form submission' })
+    }
     const fields = {
       title: String(data.get('title') ?? '').trim(),
       content: String(data.get('content') ?? ''),

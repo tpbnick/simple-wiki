@@ -27,7 +27,7 @@ services:
       # PGID: "100"
       # Defaults below are for trusted LAN / NAS (http://host:3000).
       COOKIE_SECURE: 'false'
-      # Only if exposed on the internet: HTTPS in front, then uncomment:
+      # Only if exposed on the internet: HTTPS in front, bind ports to 127.0.0.1:3000:3000, then uncomment:
       # COOKIE_SECURE: "true"
       # WIKI_ORIGIN: https://wiki.example.com
       # PUBLIC_READ: "false"
@@ -41,7 +41,7 @@ services:
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+          "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
         ]
       interval: 30s
       timeout: 10s

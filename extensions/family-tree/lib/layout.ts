@@ -13,10 +13,13 @@ function propagateAncestorGenerations(
   data: FamilyTreeData,
   generations: Map<string, number>
 ): void {
+  const maxIterations = Object.keys(data.people).length + 2
   let changed = true
+  let iteration = 0
 
-  while (changed) {
+  while (changed && iteration < maxIterations) {
     changed = false
+    iteration += 1
 
     for (const person of Object.values(data.people)) {
       const generation = generations.get(person.id)
@@ -43,13 +46,13 @@ function propagateAncestorGenerations(
   }
 }
 
-function assignGenerations(data: FamilyTreeData): Map<string, number> {
-  const generations = new Map<string, number>()
-  const root = data.people[data.rootId]
-  if (!root) return generations
-
-  const queue: Array<{ id: string; generation: number }> = [{ id: root.id, generation: 0 }]
-  const visited = new Set<string>()
+function assignComponentGenerations(
+  data: FamilyTreeData,
+  startId: string,
+  generations: Map<string, number>,
+  visited: Set<string>
+): void {
+  const queue: Array<{ id: string; generation: number }> = [{ id: startId, generation: 0 }]
 
   while (queue.length > 0) {
     const { id, generation } = queue.shift()!
@@ -59,23 +62,54 @@ function assignGenerations(data: FamilyTreeData): Map<string, number> {
     const person = data.people[id]
     if (!person) continue
 
-    generations.set(id, Math.max(generations.get(id) ?? 0, generation))
+    const existingGen = generations.get(id)
+    const assigned = existingGen !== undefined ? Math.max(existingGen, generation) : generation
+    generations.set(id, assigned)
 
     if (person.spouseId && data.people[person.spouseId]) {
-      const spouseGen = generations.get(person.spouseId) ?? generation
-      const shared = Math.max(generation, spouseGen)
+      const spouseGen = generations.get(person.spouseId) ?? assigned
+      const shared = Math.max(assigned, spouseGen)
       generations.set(id, shared)
       generations.set(person.spouseId, shared)
+      if (!visited.has(person.spouseId)) {
+        queue.push({ id: person.spouseId, generation: shared })
+      }
+    }
+
+    for (const parentId of person.parentIds) {
+      if (data.people[parentId] && !visited.has(parentId)) {
+        queue.push({ id: parentId, generation: assigned - 1 })
+      }
     }
 
     for (const childId of childrenOf(data, id)) {
-      queue.push({ id: childId, generation: generation + 1 })
+      if (!visited.has(childId)) {
+        queue.push({ id: childId, generation: assigned + 1 })
+      }
     }
 
     if (person.spouseId) {
       for (const childId of childrenOf(data, person.spouseId)) {
-        queue.push({ id: childId, generation: generation + 1 })
+        if (!visited.has(childId)) {
+          queue.push({ id: childId, generation: assigned + 1 })
+        }
       }
+    }
+  }
+}
+
+function assignGenerations(data: FamilyTreeData): Map<string, number> {
+  const generations = new Map<string, number>()
+  const root = data.people[data.rootId]
+  if (!root) return generations
+
+  const visited = new Set<string>()
+  assignComponentGenerations(data, root.id, generations, visited)
+
+  // Assign any disconnected subtrees (e.g. descendants kept after removing a middle ancestor).
+  for (const person of Object.values(data.people)) {
+    if (!visited.has(person.id)) {
+      assignComponentGenerations(data, person.id, generations, visited)
     }
   }
 
@@ -124,8 +158,9 @@ function clusterBounds(
   }
 }
 
-/** Pushes sibling/cousin clusters apart when centered child rows collide. */
+/** Pushes sibling/cousin clusters (including their spouses) apart when centered child rows collide. */
 function resolveGenerationClusterOverlaps(
+  data: FamilyTreeData,
   positions: Map<string, { x: number; y: number; generation: number }>,
   childUnits: Map<string, string[]>
 ): void {
@@ -135,7 +170,16 @@ function resolveGenerationClusterOverlaps(
   >()
 
   for (const ids of childUnits.values()) {
-    const uniqueIds = [...new Set(ids)]
+    const expanded = new Set<string>()
+    for (const id of ids) {
+      if (!positions.has(id)) continue
+      expanded.add(id)
+      const spouseId = data.people[id]?.spouseId
+      if (spouseId && positions.has(spouseId)) {
+        expanded.add(spouseId)
+      }
+    }
+    const uniqueIds = [...expanded]
     if (uniqueIds.length === 0) continue
 
     const generation = positions.get(uniqueIds[0])?.generation
@@ -422,7 +466,7 @@ export function layoutFamilyTree(data: FamilyTreeData): TreeLayout {
     }
   }
 
-  resolveGenerationClusterOverlaps(positions, childUnits)
+  resolveGenerationClusterOverlaps(data, positions, childUnits)
 
   const nodes: PositionedPerson[] = Object.values(data.people)
     .map((person) => {

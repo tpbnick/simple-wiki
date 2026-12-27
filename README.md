@@ -21,13 +21,13 @@ A personal markdown wiki with Wikipedia-like features — wiki links, full-text 
 ## Features
 
 - **Markdown pages** with wiki links (`[[Page Title]]`), syntax highlighting, and a table of contents on long articles
-- **Search** with live suggestions in the header
+- **Search & quick jump** with live header suggestions and a `⌘K` / `Ctrl+K` command palette
 - **Editing** with a split markdown/preview editor (live client-side preview — no server round-trip while typing), infoboxes, image boxes, and callout templates
 - **Revision history** with diffs and restore
 - **Uploads** for images and files
-- **Admin dashboard** — pages, users, uploads, templates, recent changes, backups, and extensions
+- **Admin dashboard** — pages (with configurable homepage), users, uploads, templates, recent changes, backups, and extensions
 - **Family tree extension** — interactive trees embeddable in any page
-- **Reading settings** — font (site-wide), text size, and column width (gear icon in the header)
+- **Reading settings** — light/dark theme, font, text size, and column width (gear icon in the header)
 
 ## Getting started
 
@@ -107,7 +107,7 @@ See `docker-compose.ghcr.yml` for a full compose example. **Do not** set `PUID=0
 
 Admin → Backups can export/import a zip containing `wiki.db`, optional markdown exports, and optional uploads.
 
-- **Database import** replaces the live wiki database only when you check **Fully overwrite existing database** in Admin → Backups (with rollback on failure).
+- **Database import** replaces the live wiki database after confirming the overwrite warning and typing `I understand` in Admin → Backups (with rollback on failure).
 - **Restore uploads** merges files from the backup: matching filenames are overwritten; uploads on disk that are **not** in the backup are kept (not deleted).
 
 Import shows a 503 to other users while the database swap is in progress.
@@ -115,10 +115,10 @@ Import shows a 503 to other users while the database swap is in progress.
 ### Reset a password
 
 ```bash
-docker exec <container> node scripts/reset-password.mjs admin
+docker exec -u wiki <container> node scripts/reset-password.mjs admin
 ```
 
-Omit the password to get a random temporary one printed to the terminal. List users with `--list`. Works locally too: `bun run reset-password -- admin`.
+Omit the password to get a random temporary one printed to the terminal. List users with `--list`. Pass `-u wiki` in Docker so SQLite WAL files stay owned by the runtime user. Works locally too: `bun run reset-password -- admin`.
 
 ## Environment variables
 
@@ -159,7 +159,7 @@ Page content is limited to **2 MB** per save (editor form and API), which does N
 
 ### Reverse proxy
 
-When the wiki runs behind a proxy (Caddy, nginx, Traefik), set these so rate limits use the real client IP:
+When the wiki runs behind a proxy (Caddy, nginx, Traefik), bind port `3000` to localhost (`127.0.0.1:3000:3000`) or firewall it so direct callers cannot spoof forwarded headers, and set these so rate limits use the real client IP:
 
 | Variable         | Example           | Description                     |
 | ---------------- | ----------------- | ------------------------------- |

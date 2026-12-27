@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { escapeHtml } from '$lib/html.js'
+import { parseWikiDate, toDatetimeAttr } from '$lib/format.js'
 import { sanitizeSearchSnippet } from '$lib/search-snippet.js'
 import { safeRedirectPath } from '$lib/safe-redirect.js'
 import { slugify, titleFromSlug } from '$lib/slug.js'
@@ -38,6 +39,20 @@ describe('sanitizeSearchSnippet', () => {
         'Overview of <mark>Exam</mark>pleville {{Infobox|title=Exampleville|@img0=/uploads/long-file-name.png}}'
       )
     ).toBe('Overview of <mark>Exam</mark>pleville')
+  })
+
+  it('closes unbalanced mark tags when trailing template fragments are stripped', () => {
+    expect(sanitizeSearchSnippet('Start <mark>word {{Infobox|title=X</mark>')).toBe(
+      'Start <mark>word</mark>'
+    )
+  })
+})
+
+describe('parseWikiDate and toDatetimeAttr', () => {
+  it('treats SQLite timezone-less UTC strings as UTC', () => {
+    expect(parseWikiDate('2026-05-28 15:30:00.123').toISOString()).toBe('2026-05-28T15:30:00.123Z')
+    expect(toDatetimeAttr('2026-05-28 15:30:00')).toBe('2026-05-28T15:30:00.000Z')
+    expect(toDatetimeAttr('not-a-date')).toBe('')
   })
 })
 

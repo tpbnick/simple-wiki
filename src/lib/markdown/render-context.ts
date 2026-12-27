@@ -1,4 +1,4 @@
-import { browser } from '$app/environment'
+import { browser } from '$app/env'
 import { renderContextRunner as browserRunner } from './render-context.browser.js'
 import type { RenderContext } from './render-context.types.js'
 import type { RenderContextRunner } from './render-context.types.js'

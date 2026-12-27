@@ -1,6 +1,6 @@
 import { openDatabase } from './connection.js'
 import { invalidatePageSlugCache, readCachedPageSlugs, writeCachedPageSlugs } from './slug-cache.js'
-import { getRevisionRetentionLimit } from './settings.js'
+import { getRevisionRetentionLimit, HOME_PAGE_SLUG_META_KEY } from './settings.js'
 import {
   PageConflictError,
   PageDuplicateError,
@@ -91,8 +91,9 @@ export function getRecentPages(limit = 10): Page[] {
 /** Returns pages whose content references an upload URL. */
 export function findPagesReferencingUpload(filename: string): PageSummary[] {
   const { statements } = openDatabase()
-  const patterns = [`%/uploads/${filename}%`, `%/uploads/${encodeURIComponent(filename)}%`]
-  return statements.findPagesReferencingUpload.all(patterns[0], patterns[1])
+  const raw = escapeLikePattern(`/uploads/${filename}`)
+  const encoded = escapeLikePattern(`/uploads/${encodeURIComponent(filename)}`)
+  return statements.findPagesReferencingUpload.all(`%${raw}%`, `%${encoded}%`)
 }
 
 /**
@@ -105,7 +106,8 @@ export function savePage(
   content: string,
   namespace = 'article',
   summary = '',
-  expectedUpdatedAt?: string | null
+  expectedUpdatedAt?: string | null,
+  options?: { createOnly?: boolean }
 ): Page {
   const { db, statements } = openDatabase()
 
@@ -122,6 +124,10 @@ export function savePage(
         throw error
       }
       return statements.getPage.get(slug)!
+    }
+
+    if (options?.createOnly) {
+      throw new PageDuplicateError(`A page already exists at /wiki/${slug}`)
     }
 
     if (expectedUpdatedAt && existingPage.updated_at !== expectedUpdatedAt) {
@@ -158,8 +164,18 @@ export function deletePage(slug: string): boolean {
     throw new ProtectedPageError()
   }
 
-  const { statements } = openDatabase()
-  const deleted = statements.deletePage.run(slug).changes > 0
+  const { db, statements } = openDatabase()
+  const deleted = db.transaction(() => {
+    const didDelete = statements.deletePage.run(slug).changes > 0
+    if (didDelete) {
+      const configuredHome = statements.getAppMeta.get(HOME_PAGE_SLUG_META_KEY)?.value
+      if (configuredHome === slug) {
+        statements.deleteAppMeta.run(HOME_PAGE_SLUG_META_KEY)
+      }
+    }
+    return didDelete
+  })()
+
   if (deleted) invalidatePageSlugCache()
   return deleted
 }

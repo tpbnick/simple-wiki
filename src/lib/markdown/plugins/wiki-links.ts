@@ -1,5 +1,5 @@
-import { visit } from 'unist-util-visit'
-import type { Root, Text, PhrasingContent } from 'mdast'
+import { visitParents } from 'unist-util-visit-parents'
+import type { Root, Text, PhrasingContent, Parent } from 'mdast'
 import { slugify } from '$lib/slug.js'
 import { getRenderContext } from '$lib/markdown/render-context.js'
 
@@ -8,7 +8,7 @@ export interface WikiLinkOptions {
   urlBase?: string
 }
 
-const WIKI_LINK_PATTERN = /\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]/g
+const WIKI_LINK_PATTERN = /\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/g
 
 /**
  * Converts `[[Page Title]]` syntax into links, marking missing pages as red links.
@@ -18,8 +18,13 @@ export function remarkWikiLinks() {
     const { wikiLinks = {} } = getRenderContext()
     const { existingPages, urlBase = '/wiki' } = wikiLinks
 
-    visit(tree, 'text', (node: Text, index, parent) => {
-      if (!parent || index == null) return
+    visitParents(tree, 'text', (node: Text, ancestors) => {
+      const parent = ancestors[ancestors.length - 1] as Parent | undefined
+      if (!parent) return
+      if (ancestors.some((ancestor) => ancestor.type === 'link')) return
+
+      const index = parent.children.indexOf(node)
+      if (index === -1) return
       if (!WIKI_LINK_PATTERN.test(node.value)) return
 
       WIKI_LINK_PATTERN.lastIndex = 0
@@ -35,22 +40,27 @@ export function remarkWikiLinks() {
         const target = match[1].trim()
         const label = match[2]?.trim() ?? target
         const pageSlug = slugify(target)
-        const pageExists = existingPages ? existingPages.has(pageSlug) : true
-        const href = pageExists
-          ? `${urlBase}/${pageSlug}`
-          : `${urlBase}/${pageSlug}?title=${encodeURIComponent(target)}`
 
-        parts.push({
-          type: 'link',
-          url: href,
-          data: {
-            hProperties: {
-              class: pageExists ? undefined : 'redlink',
-              title: target
-            }
-          },
-          children: [{ type: 'text', value: label }]
-        })
+        if (!pageSlug) {
+          parts.push({ type: 'text', value: label })
+        } else {
+          const pageExists = existingPages ? existingPages.has(pageSlug) : true
+          const href = pageExists
+            ? `${urlBase}/${pageSlug}`
+            : `${urlBase}/${pageSlug}?title=${encodeURIComponent(target)}`
+
+          parts.push({
+            type: 'link',
+            url: href,
+            data: {
+              hProperties: {
+                class: pageExists ? undefined : 'redlink',
+                title: target
+              }
+            },
+            children: [{ type: 'text', value: label }]
+          })
+        }
 
         lastIndex = match.index + match[0].length
       }

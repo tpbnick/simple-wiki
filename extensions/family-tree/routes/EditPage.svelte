@@ -1,7 +1,9 @@
 <script lang="ts">
 import { beforeNavigate } from '$app/navigation'
-import { onMount } from 'svelte'
+import { onMount, untrack } from 'svelte'
 import EditConflictBanner from '$lib/components/EditConflictBanner.svelte'
+import UiTooltip from '$lib/components/UiTooltip.svelte'
+import { platformStore } from '$lib/stores/platform.svelte.js'
 import FamilyTreeCanvas from '../components/FamilyTreeCanvas.svelte'
 import FamilyTreeEditor from '../components/FamilyTreeEditor.svelte'
 import type { FamilyTreeData } from '../lib/types.js'
@@ -10,9 +12,9 @@ import type { EditPageData } from './types.js'
 import { ArrowLeft, Save } from 'lucide-svelte'
 
 const SIDEBAR_WIDTH_KEY = 'wiki-family-tree-sidebar-width'
-const SIDEBAR_MIN = 240
+const SIDEBAR_MIN = 260
 const SIDEBAR_MAX = 480
-const SIDEBAR_DEFAULT = 288
+const SIDEBAR_DEFAULT = 320
 
 let { data }: { data: EditPageData } = $props()
 
@@ -30,6 +32,7 @@ let workspaceEl = $state<HTMLDivElement | null>(null)
 let resizeMoveHandler: ((event: PointerEvent) => void) | null = null
 let resizeUpHandler: (() => void) | null = null
 let loadedSlug = $state<string | null>(null)
+let lastAppliedServerKey = ''
 
 function cleanupResizeListeners() {
   if (resizeMoveHandler) {
@@ -51,7 +54,19 @@ onMount(() => {
   } catch {
     // localStorage may be unavailable
   }
-  return cleanupResizeListeners
+  const onKeydown = (event: KeyboardEvent) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+    if (event.key.toLowerCase() !== 's') return
+    event.preventDefault()
+    if (data.canEdit && dirty && !saving && !conflictUpdatedAt) {
+      void saveTree()
+    }
+  }
+  window.addEventListener('keydown', onKeydown)
+  return () => {
+    window.removeEventListener('keydown', onKeydown)
+    cleanupResizeListeners()
+  }
 })
 
 function startSidebarResize(event: PointerEvent) {
@@ -97,7 +112,10 @@ function applyTree(tree: FamilyTreeRecord) {
 
 $effect.pre(() => {
   const tree = data.tree
-  if (loadedSlug === tree.slug && dirty) return
+  const serverKey = `${tree.slug}:${tree.updated_at}`
+  if (serverKey === lastAppliedServerKey) return
+  if (untrack(() => loadedSlug === tree.slug && dirty)) return
+  lastAppliedServerKey = serverKey
   applyTree(tree)
 })
 
@@ -160,8 +178,11 @@ function overwriteWithMyChanges() {
   void saveTree(stamp)
 }
 
-beforeNavigate(({ cancel }) => {
-  if (!data.canEdit || saving) return
+beforeNavigate(({ cancel, shallow, type, from, to }) => {
+  if (!data.canEdit || saving || shallow || type === 'leave') return
+  if (to && from && to.url.pathname === from.url.pathname && to.url.search === from.url.search) {
+    return
+  }
   if (dirty && !confirm('You have unsaved changes. Leave anyway?')) cancel()
 })
 
@@ -179,7 +200,11 @@ $effect(() => {
 
 <div class="ft-page">
   <header class="ft-toolbar">
-    <a href="/family-tree" class="btn btn-ghost btn-sm">
+    <a
+      href="/family-tree"
+      class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-sm font-medium
+             text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
+    >
       <ArrowLeft size={14} />
       All trees
     </a>
@@ -192,15 +217,22 @@ $effect(() => {
         class="ft-toolbar__title"
         aria-label="Tree title"
       />
-      <button
-        type="button"
-        class="btn btn-primary btn-sm"
-        disabled={!dirty || saving || !!conflictUpdatedAt}
-        onclick={() => saveTree()}
-      >
-        <Save size={14} />
-        {saving ? 'Saving…' : 'Save'}
-      </button>
+      <UiTooltip label="Save tree" shortcut={platformStore.shortcut('S')}>
+        {#snippet children({ props })}
+          <button
+            {...props}
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium
+                   bg-primary text-primary-content hover:bg-primary/90 transition-colors shadow-sm
+                   disabled:opacity-50 disabled:pointer-events-none"
+            disabled={!dirty || saving || !!conflictUpdatedAt}
+            onclick={() => saveTree()}
+          >
+            <Save size={14} />
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        {/snippet}
+      </UiTooltip>
     {:else}
       <h1 class="text-lg font-semibold truncate">{title}</h1>
     {/if}
@@ -219,7 +251,7 @@ $effect(() => {
     <p class="ft-save-error" role="alert">{saveError}</p>
   {/if}
 
-  <div class="ft-workspace" class:ft-workspace--resizing={resizing} bind:this={workspaceEl}>
+  <div class={['ft-workspace', resizing && 'ft-workspace--resizing']} bind:this={workspaceEl}>
     <div class="ft-workspace__canvas">
       <FamilyTreeCanvas
         data={treeData}
@@ -233,8 +265,7 @@ $effect(() => {
 
     {#if data.canEdit && selectedId}
       <div
-        class="ft-splitter"
-        class:ft-splitter--active={resizing}
+        class={['ft-splitter', resizing && 'ft-splitter--active']}
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize sidebar"

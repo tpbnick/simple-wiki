@@ -24,7 +24,8 @@ export function insertAtSelection(
   text: string
 ): void {
   const start = textarea.selectionStart
-  setContent(content.slice(0, start) + text + content.slice(start))
+  const end = textarea.selectionEnd
+  setContent(content.slice(0, start) + text + content.slice(end))
   setTimeout(() => {
     textarea.focus()
     textarea.setSelectionRange(start + text.length, start + text.length)

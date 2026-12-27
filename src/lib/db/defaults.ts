@@ -43,9 +43,27 @@ First claim.[^] Second claim.[^]
 
 Sources can be plain text, a markdown link like \`[label](url)\`, or a \`[[wiki link]]\`.
 
+## Code blocks
+
+Fenced code blocks support syntax highlighting and a one-click **Copy** button on hover. Specify a language after the opening backticks (such as \`ts\`, \`python\`, \`bash\`, \`json\`, or \`yaml\`):
+
+\`\`\`ts
+interface WikiPage {
+  slug: string
+  title: string
+  tags?: string[]
+}
+
+export function formatPageLink(page: WikiPage): string {
+  // Links resolve automatically across the wiki
+  return \`[[\${page.slug}|\${page.title}]]\`
+}
+\`\`\`
+
 ## Tips
 
-Red links point to pages that don't exist yet — click one to create it.
+- Press **⌘K** / **Ctrl+K** anywhere to jump to pages, headings, or quick actions
+- Red links point to pages that don't exist yet — click one to create it
 `
 
 /** Default markdown for the help page when it does not exist yet. */
@@ -74,5 +92,5 @@ Open **Admin** from the header to manage pages, uploads, templates, and extensio
 
 ## Tips
 
-Use **Settings** (gear icon) to change font, text size, and reading width. Theme toggle is next to it.
+Use **Settings** (gear icon) to switch light/dark theme or change font, text size, and reading width.
 `

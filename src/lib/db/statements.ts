@@ -118,6 +118,7 @@ export function buildStatements(db: Database) {
           (
             SELECT r2.title FROM revisions r2
             WHERE r2.page_id = r.page_id
+              AND r2.title IS NOT NULL
               AND (r2.created_at > r.created_at OR (r2.created_at = r.created_at AND r2.id > r.id))
             ORDER BY r2.created_at ASC, r2.id ASC
             LIMIT 1
@@ -193,10 +194,19 @@ export function buildStatements(db: Database) {
     getAllSlugs: db.prepare<[], { slug: string }>('SELECT slug FROM pages'),
     findPagesReferencingUpload: db.prepare<[string, string], PageSummary>(`
       SELECT id, slug, title, namespace, created_at, updated_at FROM pages
-      WHERE content LIKE ? OR content LIKE ?
+      WHERE content LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\'
       ORDER BY title ASC
     `),
-    bulkReplaceContent: db.prepare('UPDATE pages SET content = replace(content, ?, ?)'),
+    getPagesReferencingUploadContent: db.prepare<
+      [string, string],
+      { id: number; content: string }
+    >(`
+      SELECT id, content FROM pages
+      WHERE content LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\'
+    `),
+    updatePageContentById: db.prepare<[string, number]>(
+      'UPDATE pages SET content = ? WHERE id = ?'
+    ),
     getUserByName: db.prepare<[string], User>('SELECT * FROM users WHERE username = ? LIMIT 1'),
     getUserById: db.prepare<[number], User>('SELECT * FROM users WHERE id = ? LIMIT 1'),
     createUser: db.prepare(
@@ -205,6 +215,10 @@ export function buildStatements(db: Database) {
     updatePassword: db.prepare(
       'UPDATE users SET password_hash = ?, must_change_pw = 0 WHERE id = ?'
     ),
+    resetUserPassword: db.prepare(
+      'UPDATE users SET password_hash = ?, must_change_pw = 1 WHERE id = ?'
+    ),
+    upgradePasswordHash: db.prepare('UPDATE users SET password_hash = ? WHERE id = ?'),
     createSession: db.prepare(
       "INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))"
     ),
@@ -215,9 +229,15 @@ export function buildStatements(db: Database) {
     deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     deleteUserSessionsExcept: db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?'),
     pruneExpiredSessions: db.prepare("DELETE FROM sessions WHERE expires_at < datetime('now')"),
-    insertUpload: db.prepare(
-      'INSERT OR IGNORE INTO uploads (filename, original_name, size, mime_type, content_hash) VALUES (?, ?, ?, ?, ?)'
-    ),
+    insertUpload: db.prepare(`
+      INSERT INTO uploads (filename, original_name, size, mime_type, content_hash)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(filename) DO UPDATE SET
+        original_name = excluded.original_name,
+        size = excluded.size,
+        mime_type = excluded.mime_type,
+        content_hash = excluded.content_hash
+    `),
     getAllUploads: db.prepare<[], Upload>('SELECT * FROM uploads ORDER BY created_at DESC'),
     getUploadByName: db.prepare<[string], Upload>(
       'SELECT * FROM uploads WHERE filename = ? LIMIT 1'
@@ -243,6 +263,7 @@ export function buildStatements(db: Database) {
       'UPDATE rate_limits SET count = count + 1 WHERE key = ?'
     ),
     deleteExpiredRateLimits: db.prepare<[number]>('DELETE FROM rate_limits WHERE reset_at <= ?'),
+    deleteRateLimit: db.prepare<[string]>('DELETE FROM rate_limits WHERE key = ?'),
     deleteAllRateLimits: db.prepare('DELETE FROM rate_limits'),
     getRateLimitResetAt: db.prepare<[string], { reset_at: number }>(
       'SELECT reset_at FROM rate_limits WHERE key = ? LIMIT 1'

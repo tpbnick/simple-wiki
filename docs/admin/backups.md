@@ -3,7 +3,7 @@
 <div class="screenshot" markdown>
 
 ![Admin — Backups tab](../assets/screenshots/admin-backups.png)
-_Export and import wiki backups as zip files._
+_<strong>1.</strong> Download backup (with optional uploads & markdown) · <strong>2.</strong> Import backup with explicit overwrite confirmation._
 
 </div>
 
@@ -11,7 +11,7 @@ _Export and import wiki backups as zip files._
 
 ## Export
 
-Click **Export backup** for a zip containing:
+Click **Download backup** for a zip containing:
 
 - `wiki.db` — always included
 - `manifest.txt` — wiki name and export date
@@ -22,12 +22,12 @@ Keep backups somewhere safe, not just on the same machine as the wiki.
 
 ## Import
 
-Import replaces your live data. Read the checkboxes carefully.
+Importing replaces your live `wiki.db` with the one in the backup zip.
 
-1. Upload a backup zip
-2. Check **Fully overwrite existing database** (required)
-3. Optionally check **Restore uploads** to merge files from the backup
-4. Click **Import**
+1. Choose a backup zip
+2. Optionally check **Restore uploaded files from backup** to merge files from the zip
+3. Check **I understand this will permanently replace the current database** and click **Import backup**
+4. In the confirmation prompt (which also offers a quick link to download a current backup first), type **`I understand`** and click **Replace database**
 
 While the database swaps, other users see a **503** page. It usually takes a few seconds.
 

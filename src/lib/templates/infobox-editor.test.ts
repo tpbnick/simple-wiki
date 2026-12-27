@@ -240,7 +240,9 @@ describe('renderInfoboxInlineValue', () => {
       '{{Infobox|title=Test|@row0_label=Wikipedia Link|@row0=[Link](https://en.wikipedia.org/wiki/Example)|@order=@row0}}'
     const html = renderMarkdownSync(markdown, { templateResolver, wikiLinks: {} })
 
-    expect(html).toContain('<a href="https://en.wikipedia.org/wiki/Example">Link</a>')
+    expect(html).toContain(
+      '<a href="https://en.wikipedia.org/wiki/Example" rel="noopener noreferrer">Link</a>'
+    )
   })
 
   it('renders bare URLs without swallowing trailing markdown', () => {
@@ -293,5 +295,30 @@ describe('renderInfoboxInlineValue', () => {
     })
 
     expect(html).toContain('<a href="/wiki/john-smith">John Smith</a>')
+  })
+
+  it('preserves piped wiki links through serializeInfobox and variant sorting', () => {
+    const data = createDefaultInfobox('Person')
+    data.title = 'Ada Lovelace'
+    data.entries = [
+      { type: 'text', label: 'Born', value: '[[London|London, UK]]' },
+      { type: 'text', label: 'Field', value: 'First' },
+      { type: 'text', label: 'Field', value: 'Second' }
+    ]
+
+    const markdown = replaceInfoboxInContent('', data)
+    const reparsed = findInfoboxInContent(markdown)
+    expect(reparsed?.data.entries[0]).toMatchObject({
+      label: 'Born',
+      value: '[[London|London, UK]]'
+    })
+
+    const html = renderMarkdownSync(markdown, {
+      templateResolver,
+      wikiLinks: { existingPages: new Set(['london']) }
+    })
+    expect(html).toContain('>London, UK</a>')
+    expect(html).toContain('First')
+    expect(html).toContain('Second')
   })
 })
