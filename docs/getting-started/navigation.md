@@ -2,7 +2,7 @@
 
 <div class="screenshot" markdown>
 
-![Header and sidebar navigation](../assets/screenshots/home.png)
+![Header and sidebar navigation](../assets/screenshots/navigation.png)
 _<strong>1.</strong> Explore links & live table of contents · <strong>2.</strong> Header search & Command Palette (++cmd+k++ / ++ctrl+k++) · <strong>3.</strong> Edit & History actions · <strong>4.</strong> Reading settings & theme._
 
 </div>

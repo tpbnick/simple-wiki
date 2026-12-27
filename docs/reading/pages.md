@@ -2,7 +2,7 @@
 
 <div class="screenshot" markdown>
 
-![Reading an article](../assets/screenshots/home.png)
+![Reading an article](../assets/screenshots/navigation.png)
 _<strong>1.</strong> Explore & live table of contents · <strong>2.</strong> Search & quick jump · <strong>3.</strong> Edit (signed in) & History (everyone) · <strong>4.</strong> Reading settings._
 
 </div>
