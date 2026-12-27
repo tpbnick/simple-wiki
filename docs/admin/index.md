@@ -1,62 +1,63 @@
 # Admin dashboard
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Admin dashboard — Pages tab](../assets/screenshots/admin-pages.png)
+
 _<strong>1.</strong> Default Homepage selector · <strong>2.</strong> One-click Set as homepage button · <strong>3.</strong> Search & New page._
 
 </div>
 
-The admin dashboard at `/admin` is for users with the admin role. Click **Admin** in the header after signing in.
+The admin dashboard at `/admin` is available to accounts with the **Admin** role via the **Admin** link in the header.
 
-## Tabs
+## Sections
 
-| Tab                | What you do there                                        |
-| ------------------ | -------------------------------------------------------- |
-| **Pages**          | Set the default homepage, search, view, edit, and delete |
-| **Files**          | Browse, preview, rename, and delete uploads              |
-| **Recent Changes** | Site-wide edit feed + revision retention settings        |
-| **Templates**      | Manage template-namespace pages                          |
-| **Extensions**     | Enable or disable bundled extensions                     |
-| **Users**          | Create accounts, reset passwords, manage roles, delete   |
-| **Backups**        | Download and import wiki backups                         |
+| Tab                | Purpose                                                    |
+| ------------------ | ---------------------------------------------------------- |
+| **Pages**          | Configure the default homepage, search, view, edit, delete |
+| **Files**          | Filter, preview, rename, and delete uploaded files         |
+| **Recent Changes** | Site-wide edit feed and revision retention settings        |
+| **Templates**      | Manage template-namespace pages                            |
+| **Extensions**     | Enable or disable bundled extensions                       |
+| **Users**          | Create accounts, reset passwords, manage roles, and delete |
+| **Backups**        | Export and restore wiki archives                           |
 
 ## Homepage
 
-Choose which article or help page opens at `/` (and when clicking the wiki logo in the navbar):
+Configure which article or help page loads at `/` and when clicking the wiki logo:
 
-- Pick any page from the **Homepage** dropdown at the top of **Admin → Pages**, or
-- Click the **home icon** in any page's Actions column to set it in one click
+- Select a page from the **Homepage** dropdown at the top of **Admin → Pages**, or
+- Click the **home icon** in any page row under **Actions**.
 
-The active homepage shows a **Homepage** badge. If a custom homepage is deleted later, the wiki automatically falls back to `home`.
+The active landing page displays a **Homepage** badge. If a custom homepage is deleted, Simple-Wiki automatically falls back to `home`.
 
 ## Pages
 
-Search and paginate through all pages (100 per page).
+Browse, search, and paginate through all content pages (100 per page).
 
-| Action              | Notes                                                           |
+| Action              | Behavior                                                        |
 | ------------------- | --------------------------------------------------------------- |
-| **Set as homepage** | Makes this page the default landing page at `/`                 |
-| **View** / **Edit** | Open or edit the page                                           |
-| **Delete**          | Removes the page (protected pages `home` and `help` are locked) |
-| **New page**        | Opens the editor                                                |
+| **Set as homepage** | Assigns the page as the default landing page at `/`             |
+| **View** / **Edit** | Opens the article or its Markdown editor                        |
+| **Delete**          | Deletes the page (protected pages `home` and `help` are locked) |
+| **New page**        | Opens the editor for a new article                              |
 
 ## Files
 
-See [Uploads](../editing/uploads.md) for rename and delete behavior.
+See [Uploads](../editing/uploads.md) for file preview, inline rename, and deletion behavior.
 
 ## Recent Changes
 
-Same feed as `/recent`, plus revision retention controls inline.
+Displays the same site-wide revision feed as `/recent`, alongside inline revision retention settings.
 
 ## Templates
 
-Lists template-namespace pages. **New template** opens the editor with namespace set to `Template`.
+Lists all pages in the `Template` namespace. **New template** opens the editor pre-selected to the `Template` namespace.
 
 ## Change password
 
-The **Password** link in the admin header (and **Change password** on your row in **Admin → Users**) goes to `/admin/change-password`. Any signed-in user can also reach it via ++cmd+k++ / ++ctrl+k++.
+Click **Password** in the admin header (or **Change password** on your own row in **Admin → Users**) to open the in-page Change password modal. Any signed-in user can also access `/admin/change-password` directly or via <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>.
 
 ## Wiki name
 
-The name shown in the admin UI and backups comes from the `WIKI_NAME` environment variable, set by whoever hosts the wiki.
+The display name shown in the admin dashboard and backup manifests is configured via the `WIKI_NAME` environment variable.

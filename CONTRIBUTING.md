@@ -11,20 +11,20 @@
 | `bun run lint`     | Lint JavaScript, TypeScript, and Svelte                         |
 | `bun run test`     | Run tests (uses Node/vitest — prefer this over bare `bun test`) |
 | `bun run test:e2e` | Browser smoke tests against the production server               |
+| `bun run docs:dev` | Local VitePress user-guide preview with hot reload              |
 
 ## User guide
 
-The [user guide](https://tpbnick.github.io/simple-wiki/) is built with [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) and deployed to GitHub Pages on pushes to `main` that touch `docs/`.
+The [user guide](https://tpbnick.github.io/simple-wiki/) is built with [VitePress](https://vitepress.dev/) and deployed to GitHub Pages on pushes to `main` that touch `docs/`.
 
 Preview locally:
 
 ```bash
-python3 -m venv .venv-docs && source .venv-docs/bin/activate
-pip install -r requirements-docs.txt
-mkdocs serve
+bun install --cwd docs
+bun run docs:dev
 ```
 
-Open **http://127.0.0.1:8000**.
+Open **http://localhost:5173/simple-wiki/**.
 
 ## Extensions
 

@@ -1,20 +1,20 @@
 # References
 
-Add footnote-style citations that appear as a **References** section at the bottom of the page.
+Add numbered footnote citations that automatically populate a **References** section at the bottom of the article.
 
-## Inline (easiest)
+## Inline citations (recommended)
 
-Put the source right in the marker. Numbers are assigned in order of appearance:
+Embed the source text directly inside the citation marker. Numbers are assigned automatically in order of appearance:
 
 ```markdown
 Einstein published special relativity in 1905.[^: [On the Electrodynamics of Moving Bodies](https://example.com)]
 ```
 
-Click **Reference** in the editor toolbar to insert this.
+Use the **Reference** button in the editor toolbar to insert an inline citation.
 
 ## Paired markers
 
-Put `[^]` in the text and matching `[^]:` lines at the bottom:
+Place `[^]` markers in the article body and matching `[^]:` definitions at the bottom of the page:
 
 ```markdown
 First claim.[^] Second claim.[^]
@@ -23,22 +23,22 @@ First claim.[^] Second claim.[^]
 [^]: Second source
 ```
 
-They're matched in order — you don't number them yourself.
+Markers and definitions are paired automatically by order of appearance without manual numbering.
 
-## What sources can contain
+## Supported source formats
 
 - Plain text: `[^: Published in Nature, 2020]`
-- A link: `[^: [Article title](https://example.com)]`
-- A wiki link: `[^: [[Related Page]]]`
+- External link: `[^: [Article title](https://example.com)]`
+- Internal wiki link: `[^: [[Related Page]]]`
 
-## On the rendered page
+## Rendered behavior
 
-Citation numbers in the text jump to the References section. Clicking one briefly highlights the matching entry.
+Selecting an inline citation number scrolls smoothly to the corresponding entry in the **References** section and highlights it briefly.
 
-The References heading only appears when the page actually has citations.
+The **References** heading is rendered only when a page contains at least one citation.
 
-## Tips
+## Usage guidance
 
-- One-off citations → inline `[^: ...]`
-- Many sources → paired `[^]` / `[^]:` at the bottom
-- Both styles can mix on the same page
+- Use inline `[^: ...]` markers for occasional citations.
+- Use paired `[^]` / `[^]:` definitions to keep dense prose clean when citing many sources.
+- Both formats can be combined on the same page.

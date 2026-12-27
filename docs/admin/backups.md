@@ -1,54 +1,48 @@
 # Backups
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Admin — Backups tab](../assets/screenshots/admin-backups.png)
+
 _<strong>1.</strong> Download backup (with optional uploads & markdown) · <strong>2.</strong> Import backup with explicit overwrite confirmation._
 
 </div>
 
-**Admin → Backups** lets you download a snapshot of the wiki or restore from one.
+**Admin → Backups** allows administrators to export portable wiki snapshots and restore from previous archives.
 
-## Export
+## Exporting a backup
 
-Click **Download backup** for a zip containing:
+Click **Download backup** to generate a `.zip` archive containing:
 
-- `wiki.db` — always included
-- `manifest.txt` — wiki name and export date
-- **Uploaded files** — optional (the UI warns when that library is large; export loads uploads into memory)
-- **`markdown/` folder** — raw page exports with YAML frontmatter — optional
+- `wiki.db` — SQLite database snapshot (always included)
+- `manifest.txt` — wiki name, application version, and export timestamp
+- **Uploaded files** — optional (the UI warns when upload storage is large, as archives are assembled in memory)
+- **`markdown/` folder** — optional raw page exports with YAML frontmatter
 
-Keep backups somewhere safe, not just on the same machine as the wiki.
+Store exported archives off-host or on separate storage media.
 
-## Import
+## Importing a backup
 
-Importing replaces your live `wiki.db` with the one in the backup zip.
+Importing replaces the live `wiki.db` database with the database from the archive:
 
-1. Choose a backup zip
-2. Optionally check **Restore uploaded files from backup** to merge files from the zip
-3. Check **I understand this will permanently replace the current database** and click **Import backup**
-4. In the confirmation prompt (which also offers a quick link to download a current backup first), type **`I understand`** and click **Replace database**
+1. Select a backup `.zip` file.
+2. Optionally enable **Restore uploaded files from backup** to merge files from the archive.
+3. Check **I understand this will permanently replace the current database** and click **Import backup**.
+4. In the confirmation dialog (which includes a direct link to download a current backup first), type **`I understand`** and click **Replace database**.
 
-While the database swaps, other users see a **503** page. It usually takes a few seconds.
+During the database swap, other requests briefly receive HTTP **503 Service Unavailable**. If validation or swap fails, the previous database is rolled back automatically.
 
-If something goes wrong, the import rolls back automatically.
+### Upload merge behavior
 
-### Upload merge
+| Condition                         | Result           |
+| --------------------------------- | ---------------- |
+| File exists in backup and on disk | Overwritten      |
+| File exists only in backup        | Added            |
+| File exists only on disk          | Preserved (kept) |
 
-| Situation                       | What happens           |
-| ------------------------------- | ---------------------- |
-| File in backup, already on disk | Overwritten            |
-| File in backup, not on disk     | Added                  |
-| File on disk, not in backup     | **Kept** — not deleted |
+## Best practices
 
-## When to back up
-
-- Before importing a backup
-- Before bulk edits or upgrades
-- Regularly, if people edit the wiki often
-
-## Tips
-
-- Include uploads if your wiki has lots of images
-- The markdown export is handy for reading content outside the wiki
-- Test a restore on a copy before relying on a backup in production
+- Export a backup before importing an archive or upgrading versions.
+- Include uploaded files if your wiki relies on local image or file attachments.
+- Enable the Markdown export option for portable, plain-text archival outside SQLite.
+- Verify restores periodically against a test instance.

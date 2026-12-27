@@ -1,34 +1,36 @@
 # Reading preferences
 
-<div class="screenshot" markdown>
+<div class="screenshot">
 
 ![Reading settings panel](../assets/screenshots/settings.png)
-_<strong>1.</strong> Light / Dark Appearance toggle · <strong>2.</strong> Font dropdown & Text size controls · <strong>3.</strong> Desktop column width slider._
+
+_<strong>1.</strong> Light / Dark Appearance toggle · <strong>2.</strong> Font selector & Text size controls · <strong>3.</strong> Desktop column width slider._
 
 </div>
 
-Click the **gear icon** in the header to adjust how articles look. Everything here is saved in your browser and applies across the whole wiki.
+Click the **Settings** (gear) icon in the header to customize reading appearance. Preferences are stored locally in your browser and apply across the wiki.
 
 ## Appearance
 
-Switch between **Light** and **Dark** mode at the top of the Settings panel. Saved in a cookie so pages render in your chosen theme immediately with no flash.
+Switch between **Light** and **Dark** themes at the top of the Settings popover. Theme selection is stored in a cookie so pages render immediately in your chosen theme without flicker.
 
 ## Font
 
-Choose from six options in the **Font** dropdown: Atkinson Hyperlegible (default), Georgia, Roboto, Merriweather, Space Mono, and Lato.
+Select from six typefaces in the **Font** dropdown: Atkinson Hyperlegible (default), Georgia, Roboto, Merriweather, Space Mono, and Lato.
 
 ## Text size
 
-Small, Medium, or Large.
+Choose between **Small**, **Medium**, and **Large** body text sizing.
 
 ## Column width
 
-On desktop, drag the **Width** slider to narrow or widen the reading column. Handy on wide monitors where long lines are hard to read.
+On desktop viewports, adjust the **Width** slider to constrain or expand the article reading measure for comfortable line lengths on wide displays.
 
 ## Help and About
 
-- **Help** — opens `/wiki/help`
-- **About** — wiki version and build info
+- **Help** — opens the built-in `/wiki/help` reference page.
+- **About** — displays the application version, build date, and source commit.
 
-!!! tip "Per browser"
-These settings don't sync between devices or browsers. Set them up on each machine you read from.
+::: tip Per-browser storage
+Reading preferences are stored locally per browser and do not sync across devices.
+:::
